@@ -30,7 +30,7 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 
 # ---------------------------------------------------------------- refang/defang
 
@@ -393,10 +393,16 @@ def enrich(iocs: dict, env: dict) -> list:
     vt_key = env.get("VIRUSTOTAL_API_KEY", "")
     abuse_key = env.get("ABUSEIPDB_API_KEY", "")
     shodan_key = env.get("SHODAN_API_KEY", "")
+    urlscan_key = env.get("URLSCAN_API_KEY", "")
+    greynoise_key = env.get("GREYNOISE_API_KEY", "")
+    bazaar_key = env.get("MALWAREBAZAAR_API_KEY", "")
+    nvd_key = env.get("NVD_API_KEY", "")
 
-    if not (vt_key or abuse_key or shodan_key):
+    if not (vt_key or abuse_key or shodan_key or urlscan_key or greynoise_key
+            or bazaar_key) and not iocs["cves"]:
         return ["Enrichment requested but no API keys found. Add VIRUSTOTAL_API_KEY / "
-                "ABUSEIPDB_API_KEY / SHODAN_API_KEY to a local .env (see .env.example)."]
+                "ABUSEIPDB_API_KEY / SHODAN_API_KEY / URLSCAN_API_KEY / "
+                "GREYNOISE_API_KEY to a local .env (see .env.example)."]
 
     public_ips = [i["value"] for i in iocs["ips"] if i["scope"] == "public"][:5]
 
@@ -434,6 +440,19 @@ def enrich(iocs: dict, env: dict) -> list:
                     f"open ports: {ports}")
             except Exception as exc:  # noqa: BLE001
                 results.append(f"Shodan {defang(ip)}: lookup failed ({type(exc).__name__})")
+        if greynoise_key:
+            try:
+                data = _get_json(f"https://api.greynoise.io/v3/community/{ip}",
+                                 {"key": greynoise_key, "Accept": "application/json",
+                                  "User-Agent": f"AlertLens/{VERSION}"})
+                if data.get("noise"):
+                    results.append(
+                        f"GreyNoise {defang(ip)}: internet scanner/noise, "
+                        f"classification {data.get('classification')}, name {data.get('name')}")
+                else:
+                    results.append(f"GreyNoise {defang(ip)}: not seen as scanner noise")
+            except Exception as exc:  # noqa: BLE001
+                results.append(f"GreyNoise {defang(ip)}: lookup failed ({type(exc).__name__})")
 
     if vt_key:
         for h in iocs["hashes"][:5]:
@@ -452,7 +471,74 @@ def enrich(iocs: dict, env: dict) -> list:
             except Exception as exc:  # noqa: BLE001
                 results.append(f"VirusTotal hash lookup failed ({type(exc).__name__})")
 
-    return results or ["No public IPs or hashes available to enrich."]
+    for domain in iocs["domains"][:5]:
+        if vt_key:
+            try:
+                data = _get_json(
+                    "https://www.virustotal.com/api/v3/domains/" + urllib.parse.quote(domain),
+                    {"x-apikey": vt_key, "User-Agent": f"AlertLens/{VERSION}"})
+                stats = data.get("data", {}).get("attributes", {}).get("last_analysis_stats", {})
+                results.append(
+                    f"VirusTotal {defang(domain)}: malicious {stats.get('malicious', 0)}, "
+                    f"suspicious {stats.get('suspicious', 0)}, harmless {stats.get('harmless', 0)}")
+            except Exception as exc:  # noqa: BLE001
+                results.append(f"VirusTotal {defang(domain)}: lookup failed ({type(exc).__name__})")
+        if urlscan_key:
+            try:
+                q = urllib.parse.quote("domain:" + domain)
+                data = _get_json(f"https://urlscan.io/api/v1/search/?q={q}&size=5",
+                                 {"API-Key": urlscan_key, "User-Agent": f"AlertLens/{VERSION}"})
+                results.append(f"urlscan {defang(domain)}: {data.get('total', 0)} scan(s) found")
+            except Exception as exc:  # noqa: BLE001
+                results.append(f"urlscan {defang(domain)}: lookup failed ({type(exc).__name__})")
+
+    if bazaar_key:
+        for h in iocs["hashes"][:5]:
+            try:
+                body = urllib.parse.urlencode(
+                    {"query": "get_info", "hash": h["value"]}).encode()
+                req = urllib.request.Request(
+                    "https://mb-api.abuse.ch/api/v1/", data=body,
+                    headers={"Auth-Key": bazaar_key, "User-Agent": f"AlertLens/{VERSION}"})
+                with urllib.request.urlopen(req, timeout=12) as resp:
+                    data = json.loads(resp.read().decode("utf-8", errors="replace"))
+                if data.get("query_status") == "ok" and data.get("data"):
+                    d = data["data"][0]
+                    results.append(
+                        f"MalwareBazaar {h['value'][:16]}...: known malware sample, "
+                        f"signature {d.get('signature')}, first seen {d.get('first_seen')}")
+                else:
+                    results.append(f"MalwareBazaar {h['value'][:16]}...: not found")
+            except Exception as exc:  # noqa: BLE001
+                results.append(f"MalwareBazaar lookup failed ({type(exc).__name__})")
+
+    for cve in iocs["cves"][:5]:
+        try:
+            headers = {"User-Agent": f"AlertLens/{VERSION}"}
+            if nvd_key:
+                headers["apiKey"] = nvd_key
+            data = _get_json(
+                "https://services.nvd.nist.gov/rest/json/cves/2.0?cveId="
+                + urllib.parse.quote(cve), headers)
+            vulns = data.get("vulnerabilities") or []
+            if vulns:
+                item = vulns[0].get("cve", {})
+                metrics = item.get("metrics", {})
+                cvss = {}
+                for key in ("cvssMetricV31", "cvssMetricV30", "cvssMetricV2"):
+                    if metrics.get(key):
+                        cvss = metrics[key][0].get("cvssData", {})
+                        break
+                desc = (item.get("descriptions") or [{}])[0].get("value", "")[:140]
+                results.append(
+                    f"NVD {cve}: CVSS {cvss.get('baseScore')} "
+                    f"({cvss.get('baseSeverity')}) - {desc}")
+            else:
+                results.append(f"NVD {cve}: not found")
+        except Exception as exc:  # noqa: BLE001
+            results.append(f"NVD {cve}: lookup failed ({type(exc).__name__})")
+
+    return results or ["No public IPs, domains, hashes or CVEs available to enrich."]
 
 
 # ---------------------------------------------------------------- analysis

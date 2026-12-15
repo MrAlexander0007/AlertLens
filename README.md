@@ -79,14 +79,23 @@ python3 alertlens.py --text "Event ID 4625 from 185.220.101.47, powershell -enc 
 Reports land in `output/alert-<timestamp>/`. Open `report.html` in your
 browser; paste `ticket.txt` into your ticket.
 
-## Optional: API enrichment
+## API Enrichment (live reputation)
+
+The website has an **Enrich IOCs via APIs** button for live VirusTotal,
+AbuseIPDB, Shodan, urlscan, GreyNoise, MalwareBazaar and NVD results.
+GitHub Pages is static, so keys can never live in the website code.
+Deploy the free Cloudflare Worker backend in [`worker/`](worker/README.md),
+add your API keys there as **secrets**, then paste the Worker URL into
+the website once. Only IOCs are sent to the backend — never alert text.
+
+## Optional: API enrichment (CLI)
 
 ```bash
 cp .env.example .env   # add YOUR keys, never share/commit .env
 python3 alertlens.py samples/sample_alert.txt --enrich
 ```
 
-Supported keys: `VIRUSTOTAL_API_KEY`, `ABUSEIPDB_API_KEY`, `SHODAN_API_KEY`.
+Supported keys: `VIRUSTOTAL_API_KEY`, `ABUSEIPDB_API_KEY`, `SHODAN_API_KEY`, `URLSCAN_API_KEY`, `GREYNOISE_API_KEY`, `MALWAREBAZAAR_API_KEY`, `NVD_API_KEY`.
 Enrichment sends IOCs (public IPs / hashes) to those services — that is why
 it is opt-in. Follow your organisation's policy before sending any IOC from a
 real incident to a third party.
