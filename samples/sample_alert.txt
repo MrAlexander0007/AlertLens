@@ -1,0 +1,9 @@
+[SIEM Alert] Multiple failed login attempts followed by success
+Host: WS-FIN-042  User: j.doe  Source IP: 185.220.101.47
+Event ID 4625 x 48 in 5 minutes, then Event ID 4624 success.
+Process: powershell.exe -enc aQBmACgAbgBlAHcALQBPAGIAagBlAGMAdAApAC4A
+Download: hxxp://evil-update[.]example[.]com/payload.exe
+SHA256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+Sender: alerts@secure-login-verify.example.com  SPF fail, DKIM fail
+Reference: CVE-2024-3094
+Internal jump host: 10.10.5.21
