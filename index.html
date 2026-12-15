@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AlertLens — SOC Alert Triage Tool</title>
-<meta property="og:title" content="AlertLens — SOC Alert Triage Tool">
-<meta property="og:description" content="Paste a SOC alert. Get IOCs, MITRE findings, live VirusTotal/AbuseIPDB/Shodan results and a ticket report — free.">
+<title>AlertLens - SOC Alert Triage Tool</title>
+<meta property="og:title" content="AlertLens - SOC Alert Triage Tool">
+<meta property="og:description" content="Paste a SOC alert. Get IOCs, MITRE findings, live VirusTotal/AbuseIPDB/Shodan results and a ticket report - free.">
 <meta property="og:image" content="https://mralexander0007.github.io/AlertLens/banner.png">
 <meta property="og:url" content="https://mralexander0007.github.io/AlertLens/">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="Paste a SOC alert. Get IOCs, MITRE ATT&CK findings, an explainable risk score and a ready ticket report — free, in your browser. Created by Alexander.">
+<meta name="description" content="Paste a SOC alert. Get IOCs, MITRE ATT&CK findings, an explainable risk score and a ready ticket report - free, in your browser. Created by Alexander.">
 <style>
   * { box-sizing: border-box; }
   body { font-family: system-ui, "Segoe UI", Arial, sans-serif; background:#0b1220;
@@ -75,9 +75,9 @@
 <body>
 <div class="wrap">
   <h1>Alert<span>Lens</span></h1>
-  <div class="sub">SOC Alert Triage Tool — paste an alert, get IOCs, MITRE ATT&amp;CK findings,
+  <div class="sub">SOC Alert Triage Tool - paste an alert, get IOCs, MITRE ATT&amp;CK findings,
   an explainable risk score and a ready ticket report, in seconds.</div>
-  <div class="privacy">🔒 Alert text stays in your browser — only IOCs are sent for live API checks. Do not paste real secrets or customer data.</div>
+  <div class="privacy">🔒 Alert text stays in your browser - only IOCs are sent for live API checks. Do not paste real secrets or customer data.</div>
   <div>
     <a href="?demo=1"><button class="primary">▶ Live Demo (10 sec)</button></a>
     <a href="https://github.com/MrAlexander0007/AlertLens" target="_blank" rel="noopener"><button class="ghost">⭐ Star on GitHub</button></a>
@@ -86,9 +86,9 @@
   </div>
 
   <div class="features">
-    <div class="feature"><strong>IOC Extraction</strong><br>IPs, domains, URLs, emails, hashes, CVEs — defanged for safe sharing.</div>
+    <div class="feature"><strong>IOC Extraction</strong><br>IPs, domains, URLs, emails, hashes, CVEs - defanged for safe sharing.</div>
     <div class="feature"><strong>MITRE Findings</strong><br>18 suspicious-activity patterns mapped to MITRE ATT&amp;CK.</div>
-    <div class="feature"><strong>Explainable Score</strong><br>0–100 risk score with every point explained. No black box.</div>
+    <div class="feature"><strong>Explainable Score</strong><br>0-100 risk score with every point explained. No black box.</div>
     <div class="feature"><strong>Ticket Report</strong><br>Copy-paste ready SOC ticket with next steps.</div>
   </div>
 
@@ -121,7 +121,7 @@
       <tbody id="iocs"></tbody></table>
     </div>
     <div class="card"><h2>Recommended next steps</h2><ol id="steps"></ol></div>
-    <div class="card"><h2>Live API Results — VirusTotal · AbuseIPDB · Shodan · GreyNoise · MalwareBazaar · NVD</h2>
+    <div class="card"><h2>Live API Results - VirusTotal · AbuseIPDB · Shodan · GreyNoise · MalwareBazaar · NVD</h2>
       <p style="color:#94a3b8;margin-top:0">Reputation results load <strong>automatically</strong> after Analyze
       (urlscan: API coming soon). Only IOCs are sent to the providers, never the alert text.
       Untick auto-enrich for sensitive internal alerts.</p>
@@ -140,15 +140,15 @@
     </div>
   </div>
 
-  <footer>Created by <strong>Alexander</strong> — Cyber Security Engineer, Bug Bounty Hunter, SOC Analyst ·
+  <footer>Created by <strong>Alexander</strong> - Cyber Security Engineer, Bug Bounty Hunter, SOC Analyst ·
   <a href="https://github.com/MrAlexander0007/AlertLens">GitHub</a> ·
   <a href="https://www.linkedin.com/in/bhargavinfo/">LinkedIn</a> ·
   Creator of <a href="https://github.com/MrAlexander0007/DorkHunter">DorkHunter</a><br>
-  Triage aid only — analyst confirms true/false positive before action.</footer>
+  Triage aid only - analyst confirms true/false positive before action.</footer>
 </div>
 <script>
 "use strict";
-const VERSION = "1.7.0";
+const VERSION = "1.7.1";
 const SAMPLE_ALERT = [
   "[SIEM Alert] Multiple failed login attempts followed by success",
   "Host: WS-FIN-042  User: j.doe  Source IP: 185.220.101.47",
@@ -542,7 +542,7 @@ if (typeof document !== "undefined") {
           }));
           const LEFT = ["Name", "ISP", "Org", "Description", "Signature"];
           const cell = (c, v) => {
-            const s = String(v ?? "—");
+            const s = String(v ?? "-");
             const bad = (c === "Malicious" && Number(v) > 0) ||
               (c === "Confidence" && parseInt(s) >= 50) ||
               (c === "Severity" && /CRITICAL|HIGH/.test(s)) ||
@@ -603,7 +603,7 @@ if (typeof document !== "undefined") {
     x.font = "800 54px system-ui, Arial"; x.fillStyle = "#e5eefc";
     x.fillText("Alert", 60, 100); x.fillStyle = "#22d3ee"; x.fillText("Lens", 215, 100);
     x.font = "400 26px system-ui, Arial"; x.fillStyle = "#94a3b8";
-    x.fillText("SOC Alert Triage — live API dashboards", 60, 145);
+    x.fillText("SOC Alert Triage - live API dashboards", 60, 145);
     const color = COLORS[a.verdict] || "#38bdf8";
     x.fillStyle = color; x.beginPath(); x.roundRect(60, 190, 520, 120, 24); x.fill();
     x.fillStyle = "#0b1220"; x.font = "800 56px system-ui, Arial";
