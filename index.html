@@ -80,11 +80,13 @@
       <tbody id="iocs"></tbody></table>
     </div>
     <div class="card"><h2>Recommended next steps</h2><ol id="steps"></ol></div>
-    <div class="card"><h2>API Enrichment — VirusTotal · AbuseIPDB · Shodan · urlscan · GreyNoise</h2>
-      <p style="color:#94a3b8;margin-top:0">Live reputation results need the AlertLens API backend
-      (keys stay as server secrets — never in this page). Paste your backend URL once;
-      it is saved in your browser only. Only IOCs are sent, never the alert text.</p>
-      <input id="apiurl" type="url" placeholder="https://alertlens-api.your-subdomain.workers.dev"
+    <div class="card"><h2>Live API Results — VirusTotal · AbuseIPDB · Shodan · GreyNoise · MalwareBazaar · NVD</h2>
+      <p style="color:#94a3b8;margin-top:0">Reputation results load <strong>automatically</strong> after Analyze
+      (urlscan: API coming soon). Only IOCs are sent to the providers, never the alert text.
+      Untick auto-enrich for sensitive internal alerts.</p>
+      <label style="display:block;margin:8px 0"><input type="checkbox" id="autoenrich" checked>
+        Auto-enrich IOCs via APIs after Analyze</label>
+      <input id="apiurl" type="url" value="https://alertlens-api.steep-thunder-4680.workers.dev"
         style="width:100%;background:#0b1220;color:#e5eefc;border:1px solid #1e3a5f;border-radius:10px;padding:11px;font-size:14px">
       <button class="primary" id="enrich">Enrich IOCs via APIs</button>
       <div class="err" id="enrich-error"></div>
@@ -105,7 +107,7 @@
 </div>
 <script>
 "use strict";
-const VERSION = "1.3.0";
+const VERSION = "1.4.0";
 const SAMPLE_ALERT = [
   "[SIEM Alert] Multiple failed login attempts followed by success",
   "Host: WS-FIN-042  User: j.doe  Source IP: 185.220.101.47",
@@ -453,8 +455,8 @@ if (typeof document !== "undefined") {
     $("copied").textContent = "Copied!";
   };
 
-  try { $("apiurl").value = localStorage.getItem("alertlens_api_url") || ""; } catch (e) {}
-  $("enrich").onclick = async () => {
+  try { $("apiurl").value = localStorage.getItem("alertlens_api_url") || $("apiurl").value; } catch (e) {}
+  const runEnrich = async () => {
     $("enrich-error").textContent = "";
     $("enrich-results").innerHTML = "";
     const a = window.__alertlensLast;
@@ -477,8 +479,11 @@ if (typeof document !== "undefined") {
       if (!r.ok) throw new Error(data.error || ("Backend returned " + r.status));
       const configured = Object.entries(data.providers || {})
         .filter(([, v]) => v).map(([k]) => k).join(", ");
+      const comingSoon = Object.entries(data.providers || {})
+        .filter(([, v]) => !v).map(([k]) => k);
       $("enrich-results").innerHTML =
-        "<li><strong>Providers connected:</strong> " + esc(configured || "none — add API keys as Worker secrets") + "</li>" +
+        "<li><strong>Providers connected:</strong> " + esc(configured || "none") + "</li>" +
+        comingSoon.map(k => "<li><strong>" + esc(k) + "</strong> — API coming soon</li>").join("") +
         (data.results || []).map(x =>
           "<li><strong>" + esc(x.provider) + "</strong> <code>" + esc(x.indicator) +
           "</code> — " + esc(x.summary) + "</li>").join("");
@@ -488,6 +493,7 @@ if (typeof document !== "undefined") {
         ". Check the backend URL and that the Worker is deployed.";
     }
   };
+  $("enrich").onclick = runEnrich;
   $("analyze").onclick = () => {
     $("error").textContent = "";
     const text = $("alert").value.trim();
@@ -519,6 +525,7 @@ if (typeof document !== "undefined") {
     $("ticket").value = a.ticket;
     $("results").classList.remove("hidden");
     $("results").scrollIntoView({behavior:"smooth"});
+    if ($("autoenrich").checked) runEnrich();
   };
 }
 if (typeof module !== "undefined" && module.exports) {
