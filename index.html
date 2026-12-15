@@ -52,6 +52,12 @@
   .pill.on{background:#052e16;color:#4ade80;border:1px solid #166534}
   .pill.soon{background:#2a1a05;color:#fbbf24;border:1px solid #92400e}
   .provider-card.soon{opacity:.75;border-top-color:#f59e0b}
+
+  .tblwrap{overflow-x:auto}
+  .provider-card table{width:100%;border-collapse:collapse;font-size:13px}
+  .provider-card th{text-align:left;color:#7dd3fc;border-bottom:1px solid #1e3a5f;padding:6px 8px;white-space:nowrap}
+  .provider-card td{border-bottom:1px solid #16283f;padding:6px 8px;vertical-align:top;word-break:break-word}
+  .provider-card tr:last-child td{border-bottom:none}
 </style>
 </head>
 <body>
@@ -118,7 +124,7 @@
 </div>
 <script>
 "use strict";
-const VERSION = "1.5.0";
+const VERSION = "1.6.0";
 const SAMPLE_ALERT = [
   "[SIEM Alert] Multiple failed login attempts followed by success",
   "Host: WS-FIN-042  User: j.doe  Source IP: 185.220.101.47",
@@ -500,12 +506,22 @@ if (typeof document !== "undefined") {
       $("enrich-results").innerHTML = PROVIDERS.map(([name, color, desc]) => {
         const connected = Boolean((data.providers || {})[name]);
         const rows = (data.results || []).filter(x => x.provider === name);
-        const body = !connected
-          ? "<p>API coming soon</p>"
-          : rows.length
-            ? "<ul>" + rows.map(x => "<li><code>" + esc(x.indicator) + "</code> — " +
-                esc(x.summary) + "</li>").join("") + "</ul>"
-            : "<p>No results for these IOCs.</p>";
+        let body;
+        if (!connected) {
+          body = "<p>API coming soon</p>";
+        } else if (!rows.length) {
+          body = "<p>No results for these IOCs.</p>";
+        } else {
+          const cols = [];
+          rows.forEach(x => Object.keys(x.fields || {}).forEach(k => {
+            if (!cols.includes(k)) cols.push(k);
+          }));
+          body = '<div class="tblwrap"><table><thead><tr><th>Indicator</th>' +
+            cols.map(c => "<th>" + esc(c) + "</th>").join("") + "</tr></thead><tbody>" +
+            rows.map(x => "<tr><td><code>" + esc(x.indicator) + "</code></td>" +
+              cols.map(c => "<td>" + esc(String((x.fields || {})[c] ?? "—")) + "</td>").join("") +
+              "</tr>").join("") + "</tbody></table></div>";
+        }
         return '<div class="provider-card' + (connected ? "" : " soon") +
           '" style="border-top-color:' + color + '"><h3>' + esc(name) +
           '<span class="pill ' + (connected ? "on" : "soon") + '">' +
