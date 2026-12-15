@@ -219,6 +219,23 @@ export default {
       MalwareBazaar: Boolean(env.MALWAREBAZAAR_API_KEY),
       NVD: true,
     };
+    if (url.pathname === "/daily") {
+      try {
+        const resp = await fetch("https://feodotracker.abuse.ch/downloads/ipblocklist.json",
+          { headers: { "User-Agent": "AlertLens/1.7" } });
+        const list = await resp.json();
+        const iocs = (Array.isArray(list) ? list : []).slice(0, 25).map((r) => ({
+          ip: String(r.ip_address || "").replace(/\./g, "[.]"),
+          port: r.port ?? "—", status: r.status || "—",
+          malware: r.malware || "—", country: r.country || "—",
+          asName: r.as_name || "—", firstSeen: r.first_seen || "—",
+        }));
+        return json(request, { date: new Date().toISOString().slice(0, 10),
+          source: "Feodo Tracker (abuse.ch)", count: iocs.length, iocs });
+      } catch {
+        return json(request, { error: "Daily feed temporarily unavailable" }, 502);
+      }
+    }
     if (url.pathname === "/health" || url.pathname === "/") {
       return json(request, { tool: "AlertLens API", status: "ok", providers });
     }
