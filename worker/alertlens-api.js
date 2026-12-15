@@ -75,6 +75,8 @@ async function enrichIp(ip, env, out) {
         { Key: env.ABUSEIPDB_API_KEY, Accept: "application/json" });
       const d = (data && data.data) || {};
       out.push({ provider: "AbuseIPDB", indicator: defang(ip),
+        fields: { Confidence: (d.abuseConfidenceScore ?? "?") + "%", Reports: d.totalReports ?? "?",
+          Country: d.countryCode ?? "?", ISP: d.isp ?? "?" },
         summary: `Abuse confidence ${d.abuseConfidenceScore ?? "?"}%, ${d.totalReports ?? "?"} reports, country ${d.countryCode ?? "?"}, ISP ${d.isp ?? "?"}` });
     } catch { out.push({ provider: "AbuseIPDB", indicator: defang(ip), summary: "lookup failed" }); }
   }
@@ -84,6 +86,7 @@ async function enrichIp(ip, env, out) {
         { "x-apikey": env.VIRUSTOTAL_API_KEY });
       const s = data?.data?.attributes?.last_analysis_stats || {};
       out.push({ provider: "VirusTotal", indicator: defang(ip),
+        fields: { Malicious: s.malicious ?? 0, Suspicious: s.suspicious ?? 0, Harmless: s.harmless ?? 0 },
         summary: `Malicious ${s.malicious ?? 0}, suspicious ${s.suspicious ?? 0}, harmless ${s.harmless ?? 0}` });
     } catch { out.push({ provider: "VirusTotal", indicator: defang(ip), summary: "lookup failed" }); }
   }
@@ -92,10 +95,12 @@ async function enrichIp(ip, env, out) {
       const { status, data } = await getJson(
         "https://api.shodan.io/shodan/host/" + ip + "?key=" + encodeURIComponent(env.SHODAN_API_KEY));
       if (status === 404) {
-        out.push({ provider: "Shodan", indicator: defang(ip), summary: "No Shodan data for this IP" });
+        out.push({ provider: "Shodan", indicator: defang(ip),
+          fields: { Org: "—", Country: "—", "Open Ports": "No data" }, summary: "No Shodan data for this IP" });
       } else {
         const ports = (data?.ports || []).slice(0, 15).join(", ") || "none listed";
         out.push({ provider: "Shodan", indicator: defang(ip),
+          fields: { Org: data?.org ?? "?", Country: data?.country_name ?? "?", "Open Ports": ports },
           summary: `Org ${data?.org ?? "?"}, country ${data?.country_name ?? "?"}, open ports: ${ports}` });
       }
     } catch { out.push({ provider: "Shodan", indicator: defang(ip), summary: "lookup failed" }); }
@@ -105,6 +110,9 @@ async function enrichIp(ip, env, out) {
       const { data } = await getJson("https://api.greynoise.io/v3/community/" + ip,
         { key: env.GREYNOISE_API_KEY, Accept: "application/json" });
       out.push({ provider: "GreyNoise", indicator: defang(ip),
+        fields: data?.noise
+          ? { Classification: data.classification || "seen", Name: data.name || "unknown", Noise: "Yes" }
+          : { Classification: "Not scanner noise", Name: "—", Noise: "No" },
         summary: data?.noise
           ? `Internet scanner/noise: ${data.classification || "seen"}, name ${data.name || "?"}`
           : "Not seen as internet-wide scanner noise" });
@@ -119,6 +127,7 @@ async function enrichDomain(domain, env, out) {
         { "x-apikey": env.VIRUSTOTAL_API_KEY });
       const s = data?.data?.attributes?.last_analysis_stats || {};
       out.push({ provider: "VirusTotal", indicator: defang(domain),
+        fields: { Malicious: s.malicious ?? 0, Suspicious: s.suspicious ?? 0, Harmless: s.harmless ?? 0 },
         summary: `Malicious ${s.malicious ?? 0}, suspicious ${s.suspicious ?? 0}, harmless ${s.harmless ?? 0}` });
     } catch { out.push({ provider: "VirusTotal", indicator: defang(domain), summary: "lookup failed" }); }
   }
@@ -130,6 +139,7 @@ async function enrichDomain(domain, env, out) {
       const total = data?.total ?? 0;
       const verdicts = (data?.results || []).map((r) => r.verdicts?.overall?.malicious).filter(Boolean).length;
       out.push({ provider: "urlscan", indicator: defang(domain),
+        fields: { Scans: total, "Malicious Flags": verdicts },
         summary: `${total} scan(s) found${verdicts ? `, ${verdicts} flagged malicious in latest results` : ""}` });
     } catch { out.push({ provider: "urlscan", indicator: defang(domain), summary: "lookup failed" }); }
   }
@@ -141,11 +151,15 @@ async function enrichHash(hash, env, out) {
       const { status, data } = await getJson("https://www.virustotal.com/api/v3/files/" + hash,
         { "x-apikey": env.VIRUSTOTAL_API_KEY });
       if (status === 404) {
-        out.push({ provider: "VirusTotal", indicator: hash.slice(0, 16) + "…", summary: "Not found in VirusTotal" });
+        out.push({ provider: "VirusTotal", indicator: hash.slice(0, 16) + "…",
+          fields: { Malicious: "—", Suspicious: "—", Harmless: "—", Name: "Not found" },
+          summary: "Not found in VirusTotal" });
       } else {
         const attrs = data?.data?.attributes || {};
         const s = attrs.last_analysis_stats || {};
         out.push({ provider: "VirusTotal", indicator: hash.slice(0, 16) + "…",
+          fields: { Malicious: s.malicious ?? 0, Suspicious: s.suspicious ?? 0,
+            Harmless: s.harmless ?? 0, Name: attrs.meaningful_name || "unknown" },
           summary: `Malicious ${s.malicious ?? 0}, suspicious ${s.suspicious ?? 0}, name ${attrs.meaningful_name || "unknown"}` });
       }
     } catch { out.push({ provider: "VirusTotal", indicator: hash.slice(0, 16) + "…", summary: "lookup failed" }); }
@@ -158,9 +172,13 @@ async function enrichHash(hash, env, out) {
       if (data?.query_status === "ok" && data.data?.length) {
         const d = data.data[0];
         out.push({ provider: "MalwareBazaar", indicator: hash.slice(0, 16) + "…",
+          fields: { Status: "Known malware", Signature: d.signature || d.file_type || "—",
+            "First Seen": d.first_seen || "?" },
           summary: `Known malware sample: ${d.signature || d.file_type || "yes"}, first seen ${d.first_seen || "?"}` });
       } else {
-        out.push({ provider: "MalwareBazaar", indicator: hash.slice(0, 16) + "…", summary: "Not found in MalwareBazaar" });
+        out.push({ provider: "MalwareBazaar", indicator: hash.slice(0, 16) + "…",
+          fields: { Status: "Not found", Signature: "—", "First Seen": "—" },
+          summary: "Not found in MalwareBazaar" });
       }
     } catch { out.push({ provider: "MalwareBazaar", indicator: hash.slice(0, 16) + "…", summary: "lookup failed" }); }
   }
@@ -176,6 +194,10 @@ async function enrichCve(cve, env, out) {
     const cvss = metrics.cvssMetricV31?.[0]?.cvssData || metrics.cvssMetricV30?.[0]?.cvssData ||
       metrics.cvssMetricV2?.[0]?.cvssData;
     out.push({ provider: "NVD", indicator: cve.toUpperCase(),
+      fields: item
+        ? { CVSS: cvss?.baseScore ?? "?", Severity: cvss?.baseSeverity ?? "?",
+            Description: (item.descriptions?.[0]?.value || "").slice(0, 140) }
+        : { CVSS: "—", Severity: "Not found", Description: "—" },
       summary: item
         ? `CVSS ${cvss?.baseScore ?? "?"} (${cvss?.baseSeverity ?? "?"}) — ${(item.descriptions?.[0]?.value || "").slice(0, 140)}`
         : "Not found in NVD" });
