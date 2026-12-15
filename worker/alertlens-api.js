@@ -196,10 +196,10 @@ async function enrichCve(cve, env, out) {
     out.push({ provider: "NVD", indicator: cve.toUpperCase(),
       fields: item
         ? { CVSS: cvss?.baseScore ?? "?", Severity: cvss?.baseSeverity ?? "?",
-            Description: (item.descriptions?.[0]?.value || "").slice(0, 140) }
+            Description: item.descriptions?.[0]?.value || "" }
         : { CVSS: "—", Severity: "Not found", Description: "—" },
       summary: item
-        ? `CVSS ${cvss?.baseScore ?? "?"} (${cvss?.baseSeverity ?? "?"}) — ${(item.descriptions?.[0]?.value || "").slice(0, 140)}`
+        ? `CVSS ${cvss?.baseScore ?? "?"} (${cvss?.baseSeverity ?? "?"}) - ${item.descriptions?.[0]?.value || ""}`
         : "Not found in NVD" });
   } catch { out.push({ provider: "NVD", indicator: cve.toUpperCase(), summary: "lookup failed" }); }
 }
