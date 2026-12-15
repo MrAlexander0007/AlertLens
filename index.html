@@ -9,7 +9,7 @@
   * { box-sizing: border-box; }
   body { font-family: system-ui, "Segoe UI", Arial, sans-serif; background:#0b1220;
          color:#e5eefc; margin:0; padding:24px; line-height:1.5; }
-  .wrap { max-width:1080px; margin:auto; }
+  .wrap { max-width:1180px; margin:auto; }
   h1 { margin:0; font-size:40px; } h1 span { color:#22d3ee; }
   .sub { color:#94a3b8; margin:6px 0 4px; font-size:17px; }
   .privacy { color:#4ade80; font-size:14px; margin-bottom:8px; }
@@ -42,22 +42,29 @@
   .feature { background:#111c33; border:1px solid #1e3a5f; border-radius:14px; padding:14px; }
   .feature strong { color:#7dd3fc; }
 
-  .provider-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px;margin-top:14px}
-  .provider-card{background:#0b1220;border:1px solid #1e3a5f;border-top:4px solid #38bdf8;border-radius:14px;padding:14px;min-height:130px}
-  .provider-card h3{margin:0 0 4px;font-size:17px}
-  .provider-card .desc{color:#94a3b8;font-size:12px;margin-bottom:10px}
-  .provider-card ul{margin:0;padding-left:18px}
-  .provider-card li{margin:7px 0;line-height:1.45}
-  .pill{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:3px 9px;margin-left:8px;vertical-align:middle}
+
+  .provider-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+  .provider-card{background:#0d1730;border:1px solid #1e3a5f;border-top:4px solid #38bdf8;border-radius:16px;padding:18px;overflow:hidden}
+  .provider-card.wide{grid-column:1/-1}
+  .provider-card h3{margin:0;font-size:18px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .provider-card .desc{color:#94a3b8;font-size:12.5px;margin:4px 0 14px}
+  .pill{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap}
   .pill.on{background:#052e16;color:#4ade80;border:1px solid #166534}
   .pill.soon{background:#2a1a05;color:#fbbf24;border:1px solid #92400e}
-  .provider-card.soon{opacity:.75;border-top-color:#f59e0b}
-
-  .tblwrap{overflow-x:auto}
-  .provider-card table{width:100%;border-collapse:collapse;font-size:13px}
-  .provider-card th{text-align:left;color:#7dd3fc;border-bottom:1px solid #1e3a5f;padding:6px 8px;white-space:nowrap}
-  .provider-card td{border-bottom:1px solid #16283f;padding:6px 8px;vertical-align:top;word-break:break-word}
+  .provider-card.soon{opacity:.8;border-top-color:#f59e0b}
+  .tblwrap{overflow-x:auto;border:1px solid #1e3a5f;border-radius:10px}
+  .provider-card table{width:100%;border-collapse:collapse;font-size:13.5px}
+  .provider-card th{background:#13233f;color:#7dd3fc;text-transform:uppercase;font-size:11px;letter-spacing:.06em;text-align:center;padding:10px 12px;white-space:nowrap;border-bottom:1px solid #1e3a5f}
+  .provider-card th:first-child,.provider-card th.left{text-align:left}
+  .provider-card td{padding:10px 12px;border-bottom:1px solid #16283f;vertical-align:middle;text-align:center;white-space:nowrap}
+  .provider-card td:first-child,.provider-card td.left{text-align:left;white-space:normal}
+  .provider-card td code{font-size:12.5px;word-break:normal;overflow-wrap:anywhere}
+  .provider-card tbody tr:nth-child(even){background:rgba(56,189,248,.04)}
+  .provider-card tbody tr:hover{background:rgba(56,189,248,.09)}
   .provider-card tr:last-child td{border-bottom:none}
+  .bad{color:#f87171;font-weight:800}
+  .good{color:#4ade80;font-weight:700}
+  @media (max-width:820px){.provider-grid{grid-template-columns:1fr}.provider-card.wide{grid-column:auto}}
 </style>
 </head>
 <body>
@@ -124,7 +131,7 @@
 </div>
 <script>
 "use strict";
-const VERSION = "1.6.0";
+const VERSION = "1.6.1";
 const SAMPLE_ALERT = [
   "[SIEM Alert] Multiple failed login attempts followed by success",
   "Host: WS-FIN-042  User: j.doe  Source IP: 185.220.101.47",
@@ -516,13 +523,28 @@ if (typeof document !== "undefined") {
           rows.forEach(x => Object.keys(x.fields || {}).forEach(k => {
             if (!cols.includes(k)) cols.push(k);
           }));
+          const LEFT = ["Name", "ISP", "Org", "Description", "Signature"];
+          const cell = (c, v) => {
+            const s = String(v ?? "—");
+            const bad = (c === "Malicious" && Number(v) > 0) ||
+              (c === "Confidence" && parseInt(s) >= 50) ||
+              (c === "Severity" && /CRITICAL|HIGH/.test(s)) ||
+              (c === "Classification" && /malicious/i.test(s)) ||
+              (c === "Status" && /known malware/i.test(s));
+            const good = (c === "Malicious" && Number(v) === 0) ||
+              (c === "Status" && /not found/i.test(s));
+            return bad ? '<span class="bad">' + esc(s) + "</span>"
+              : good ? '<span class="good">' + esc(s) + "</span>" : esc(s);
+          };
           body = '<div class="tblwrap"><table><thead><tr><th>Indicator</th>' +
-            cols.map(c => "<th>" + esc(c) + "</th>").join("") + "</tr></thead><tbody>" +
+            cols.map(c => '<th class="' + (LEFT.includes(c) ? "left" : "") + '">' + esc(c) + "</th>").join("") +
+            "</tr></thead><tbody>" +
             rows.map(x => "<tr><td><code>" + esc(x.indicator) + "</code></td>" +
-              cols.map(c => "<td>" + esc(String((x.fields || {})[c] ?? "—")) + "</td>").join("") +
+              cols.map(c => '<td class="' + (LEFT.includes(c) ? "left" : "") + '">' +
+                cell(c, (x.fields || {})[c]) + "</td>").join("") +
               "</tr>").join("") + "</tbody></table></div>";
         }
-        return '<div class="provider-card' + (connected ? "" : " soon") +
+        return '<div class="provider-card' + ((name === "VirusTotal" || name === "NVD") ? " wide" : "") + (connected ? "" : " soon") +
           '" style="border-top-color:' + color + '"><h3>' + esc(name) +
           '<span class="pill ' + (connected ? "on" : "soon") + '">' +
           (connected ? "Connected" : "Coming soon") + "</span></h3>" +
