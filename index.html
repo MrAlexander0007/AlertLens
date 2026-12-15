@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlertLens — SOC Alert Triage Tool</title>
+<meta name="description" content="Paste a SOC alert. Get IOCs, MITRE ATT&CK findings, an explainable risk score and a ready ticket report — free, in your browser. Created by Alexander (Bhargav Subrahmanyam).">
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, "Segoe UI", Arial, sans-serif; background:#0b1220;
+         color:#e5eefc; margin:0; padding:24px; line-height:1.5; }
+  .wrap { max-width:1080px; margin:auto; }
+  h1 { margin:0; font-size:40px; } h1 span { color:#22d3ee; }
+  .sub { color:#94a3b8; margin:6px 0 4px; font-size:17px; }
+  .privacy { color:#4ade80; font-size:14px; margin-bottom:8px; }
+  .card { background:#111c33; border:1px solid #1e3a5f; border-radius:14px;
+          padding:18px; margin-top:16px; }
+  textarea { width:100%; min-height:170px; background:#0b1220; color:#e5eefc;
+             border:1px solid #1e3a5f; border-radius:10px; padding:12px;
+             font-family:ui-monospace, Consolas, monospace; font-size:14px; }
+  button { border:0; border-radius:10px; padding:11px 18px; font-weight:700;
+           cursor:pointer; margin:10px 8px 0 0; font-size:15px; }
+  .primary { background:#22d3ee; color:#082f3a; }
+  .ghost { background:#1e293b; color:#e5eefc; border:1px solid #334155; }
+  button:hover { filter:brightness(1.12); }
+  .badge { display:inline-block; font-weight:800; padding:7px 16px;
+           border-radius:999px; font-size:19px; color:#0b1220; }
+  .bar { height:14px; background:#1e293b; border-radius:999px; overflow:hidden; margin-top:12px; }
+  .bar > div { height:100%; transition:width .4s; }
+  h2 { color:#7dd3fc; margin:6px 0 10px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px; border-bottom:1px solid #1e3a5f; vertical-align:top; }
+  th { color:#7dd3fc; } a { color:#38bdf8; }
+  code { word-break:break-all; color:#a5f3fc; }
+  .finding { border-left:4px solid #f97316; padding:8px 12px; margin:10px 0; background:#0f1a30; }
+  .mitre { color:#fbbf24; font-weight:700; }
+  #ticket { min-height:190px; }
+  .hidden { display:none; }
+  footer { color:#64748b; margin-top:26px; font-size:13px; }
+  .err { color:#f87171; font-weight:600; }
+  .features { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; margin-top:16px; }
+  .feature { background:#111c33; border:1px solid #1e3a5f; border-radius:14px; padding:14px; }
+  .feature strong { color:#7dd3fc; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Alert<span>Lens</span></h1>
+  <div class="sub">SOC Alert Triage Tool — paste an alert, get IOCs, MITRE ATT&amp;CK findings,
+  an explainable risk score and a ready ticket report, in seconds.</div>
+  <div class="privacy">🔒 100% in your browser — alert text is never sent to any server. Do not paste real secrets or customer data.</div>
+
+  <div class="features">
+    <div class="feature"><strong>IOC Extraction</strong><br>IPs, domains, URLs, emails, hashes, CVEs — defanged for safe sharing.</div>
+    <div class="feature"><strong>MITRE Findings</strong><br>18 suspicious-activity patterns mapped to MITRE ATT&amp;CK.</div>
+    <div class="feature"><strong>Explainable Score</strong><br>0–100 risk score with every point explained. No black box.</div>
+    <div class="feature"><strong>Ticket Report</strong><br>Copy-paste ready SOC ticket with next steps.</div>
+  </div>
+
+  <div class="card">
+    <textarea id="alert" placeholder="Paste SOC alert / log / email text here..."></textarea>
+    <div>
+      <button class="primary" id="analyze">Analyze Alert</button>
+      <button class="ghost" id="sample">Load Sample</button>
+      <button class="ghost" id="clear">Clear</button>
+    </div>
+    <div class="err" id="error"></div>
+  </div>
+
+  <div id="results" class="hidden">
+    <div class="card">
+      <span class="badge" id="badge"></span>
+      <div class="bar"><div id="barfill"></div></div>
+      <h2>Why this score</h2>
+      <ul id="breakdown"></ul>
+    </div>
+    <div class="card"><h2>Findings (MITRE ATT&amp;CK)</h2><div id="findings"></div></div>
+    <div class="card"><h2>IOCs (defanged)</h2>
+      <table><thead><tr><th>Type</th><th>Indicator</th><th>Reputation checks</th></tr></thead>
+      <tbody id="iocs"></tbody></table>
+    </div>
+    <div class="card"><h2>Recommended next steps</h2><ol id="steps"></ol></div>
+    <div class="card"><h2>Ticket report (copy-paste)</h2>
+      <textarea id="ticket" readonly></textarea>
+      <button class="primary" id="copy">Copy Ticket Report</button>
+      <span id="copied"></span>
+    </div>
+  </div>
+
+  <footer>Created by <strong>Alexander (Bhargav Subrahmanyam)</strong> — Cyber Security Engineer, Bug Bounty Hunter, SOC Analyst ·
+  <a href="https://github.com/MrAlexander0007/AlertLens">GitHub</a> ·
+  <a href="https://www.linkedin.com/in/bhargavinfo/">LinkedIn</a> ·
+  Creator of <a href="https://github.com/MrAlexander0007/DorkHunter">DorkHunter</a><br>
+  Triage aid only — analyst confirms true/false positive before action.</footer>
+</div>
+<script>
+"use strict";
+const VERSION = "1.2.0";
+const SAMPLE_ALERT = [
+  "[SIEM Alert] Multiple failed login attempts followed by success",
+  "Host: WS-FIN-042  User: j.doe  Source IP: 185.220.101.47",
+  "Event ID 4625 x 48 in 5 minutes, then Event ID 4624 success.",
+  "Process: powershell.exe -enc aQBmACgAbgBlAHcALQBPAGIAagBlAGMAdAApAC4A",
+  "Download: hxxp://evil-update[.]example[.]com/payload.exe",
+  "SHA256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "Sender: alerts@secure-login-verify.example.com  SPF fail, DKIM fail",
+  "Reference: CVE-2024-3094",
+  "Internal jump host: 10.10.5.21"
+].join("\n");
+
+function refang(text) {
+  return text
+    .replace(/hxxps/gi, "https").replace(/hxxp/gi, "http")
+    .replace(/\[\.\]/g, ".").replace(/\(\.\)/g, ".").replace(/\{\.\}/g, ".")
+    .replace(/\[dot\]/gi, ".").replace(/\(dot\)/gi, ".").replace(/\s+dot\s+/gi, ".")
+    .replace(/\[:\]/g, ":").replace(/\[@\]/g, "@")
+    .replace(/\s*\[at\]\s*/gi, "@").replace(/\s*\(at\)\s*/gi, "@");
+}
+function defang(value) {
+  return value.replace("https://", "hxxps://").replace("http://", "hxxp://")
+    .replace(/@/g, "[@]").replace(/\./g, "[.]");
+}
+function ipScope(value) {
+  const p = value.split(".").map(Number);
+  if (p.length !== 4 || p.some(n => !Number.isInteger(n) || n < 0 || n > 255)) return "invalid";
+  if (p[0] === 127) return "loopback";
+  if (p[0] === 10 || (p[0] === 172 && p[1] >= 16 && p[1] <= 31) ||
+      (p[0] === 192 && p[1] === 168)) return "private";
+  if (p[0] === 0 || p[0] >= 224 || (p[0] === 169 && p[1] === 254)) return "reserved";
+  return "public";
+}
+function extractIocs(text) {
+  const uniq = arr => [...new Set(arr)];
+  const urls = uniq((text.match(/https?:\/\/[^\s<>"')\]]+/gi) || [])
+    .map(u => u.replace(/[.,;:!?]+$/, "")));
+  const emails = uniq(text.match(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g) || []);
+  const ips = [];
+  for (const m of text.match(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g) || []) {
+    const scope = ipScope(m);
+    if (scope !== "invalid" && !ips.some(i => i.value === m)) ips.push({value: m, scope});
+  }
+  const domainRe = /\b(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+(?:com|net|org|io|in|co|info|biz|xyz|top|site|online|club|live|app|dev|ai|me|tv|cc|ru|cn|su|tk|ml|ga|cf|gq|pw|zip|mov|gov|edu|mil|int|uk|de|fr|nl|au|ca|jp|kr|sg|ae|sa|qa|br|za)\b/gi;
+  const noise = /\.(exe|dll|ps1|bat|cmd|vbs|js|jar|msi|log|txt|csv|json|xml|tmp|dat|sys|ini|cfg)$/i;
+  const domains = uniq((text.match(domainRe) || []).map(d => d.toLowerCase().replace(/\.$/, ""))
+    .filter(d => !noise.test(d)));
+  const hashes = [];
+  for (const m of text.match(/\b(?:[a-fA-F0-9]{128}|[a-fA-F0-9]{64}|[a-fA-F0-9]{40}|[a-fA-F0-9]{32})\b/g) || []) {
+    const v = m.toLowerCase();
+    const type = {32:"MD5",40:"SHA1",64:"SHA256",128:"SHA512"}[v.length];
+    if (!hashes.some(h => h.value === v)) hashes.push({value: v, type});
+  }
+  const cves = uniq((text.match(/\bCVE-\d{4}-\d{4,7}\b/gi) || []).map(c => c.toUpperCase()));
+  return {ips, domains, urls, emails, hashes, cves};
+}
+
+const PATTERNS = [
+ {
+  "id": "brute-force",
+  "title": "Brute force / password spraying",
+  "regex": "brute[\\s-]?force|password spray|multiple failed login|failed logon|event ?id[:\\s]*4625|account lockout|event ?id[:\\s]*4740",
+  "mitre_id": "T1110",
+  "mitre_name": "Brute Force",
+  "weight": 18,
+  "action": "Check if any login succeeded after the failures; force password reset + MFA review for targeted accounts."
+ },
+ {
+  "id": "powershell-encoded",
+  "title": "Encoded / obfuscated PowerShell",
+  "regex": "powershell[^\\n]*(-enc\\b|-encodedcommand|frombase64string|invoke-expression|\\biex\\b|downloadstring|hidden)",
+  "mitre_id": "T1059.001",
+  "mitre_name": "PowerShell",
+  "weight": 22,
+  "action": "Decode the command, identify the parent process and user, isolate host if execution is confirmed."
+ },
+ {
+  "id": "credential-dumping",
+  "title": "Credential dumping tooling",
+  "regex": "mimikatz|sekurlsa|lsass.*dump|procdump.*lsass|ntds\\.dit|credential dumping|dcsync",
+  "mitre_id": "T1003",
+  "mitre_name": "OS Credential Dumping",
+  "weight": 30,
+  "action": "Treat as critical: isolate host, reset exposed credentials (incl. krbtgt twice if domain creds involved)."
+ },
+ {
+  "id": "ransomware",
+  "title": "Ransomware indicators",
+  "regex": "ransomware|ransom note|files? encrypted|your files have been encrypted|\\.locked\\b|shadow copies? delet|vssadmin delete shadows",
+  "mitre_id": "T1486",
+  "mitre_name": "Data Encrypted for Impact",
+  "weight": 32,
+  "action": "Isolate affected hosts immediately, preserve evidence, start IR + backup-recovery plan; do not pay without leadership/legal."
+ },
+ {
+  "id": "phishing",
+  "title": "Phishing indicators",
+  "regex": "phishing|spoofed sender|spf fail|dkim fail|dmarc fail|malicious attachment|credential harvest|fake login page",
+  "mitre_id": "T1566",
+  "mitre_name": "Phishing",
+  "weight": 16,
+  "action": "Pull the email from all mailboxes, block sender/domain/URL, check who clicked or entered credentials."
+ },
+ {
+  "id": "port-scan",
+  "title": "Port / vulnerability scanning",
+  "regex": "port scan|nmap|masscan|vulnerability scan|reconnaissance scan|syn scan",
+  "mitre_id": "T1046",
+  "mitre_name": "Network Service Discovery",
+  "weight": 10,
+  "action": "Confirm source is not an authorised scanner; block external source at perimeter if unauthorised."
+ },
+ {
+  "id": "c2-beacon",
+  "title": "Possible C2 beaconing",
+  "regex": "beaconing|command and control|\\bc2\\b| Cobalt Strike|sliver|meterpreter|reverse shell|bind shell",
+  "mitre_id": "T1071",
+  "mitre_name": "Application Layer Protocol (C2)",
+  "weight": 26,
+  "action": "Isolate host, capture destination IOCs, hunt for the same destinations across the estate."
+ },
+ {
+  "id": "exfiltration",
+  "title": "Possible data exfiltration",
+  "regex": "exfiltrat|data staging|large upload|unusual outbound|dns tunnel|icmp tunnel|mega\\.nz|file transfer to external",
+  "mitre_id": "T1048",
+  "mitre_name": "Exfiltration Over Alternative Protocol",
+  "weight": 24,
+  "action": "Quantify data volume/destination, preserve proxy/firewall logs, escalate to IR + DLP/legal if sensitive data."
+ },
+ {
+  "id": "persistence",
+  "title": "Persistence mechanism",
+  "regex": "run key|currentversion\\\\run|schtasks.*/create|scheduled task created|new service installed|event ?id[:\\s]*7045|startup folder|registry run",
+  "mitre_id": "T1547.001",
+  "mitre_name": "Registry Run Keys / Startup Folder",
+  "weight": 16,
+  "action": "Verify the task/service/key is authorised; remove persistence and hunt for the dropper."
+ },
+ {
+  "id": "lateral-movement",
+  "title": "Lateral movement",
+  "regex": "psexec|pass-the-hash|pass the ticket|wmic.*process call|smb lateral|remote service creation|admin\\$",
+  "mitre_id": "T1021.002",
+  "mitre_name": "SMB/Windows Admin Shares",
+  "weight": 22,
+  "action": "Map source -> destination hosts and account used; reset that account, hunt both hosts."
+ },
+ {
+  "id": "discovery",
+  "title": "Host / account discovery commands",
+  "regex": "\\bwhoami\\b|net user|net group|nltest|systeminfo|ipconfig /all|quser|net localgroup",
+  "mitre_id": "T1033",
+  "mitre_name": "System Owner/User Discovery",
+  "weight": 8,
+  "action": "Correlate with the process/user; discovery alone is low severity but often precedes escalation."
+ },
+ {
+  "id": "defense-evasion",
+  "title": "Defence evasion / security tool tampering",
+  "regex": "disable.*defender|set-mppreference|tamper protection|stop.*antivirus|amsi bypass|event log cleared|event ?id[:\\s]*1102|wevtutil cl",
+  "mitre_id": "T1562.001",
+  "mitre_name": "Impair Defenses: Disable or Modify Tools",
+  "weight": 24,
+  "action": "Treat as high: identify who/what disabled protection, re-enable, hunt for activity during the blind window."
+ },
+ {
+  "id": "lolbin-download",
+  "title": "LOLBin download / execution",
+  "regex": "certutil.*-urlcache|bitsadmin.*/transfer|mshta.*http|rundll32.*http|regsvr32.*/i:http|curl.*-o\\s|wget\\s+http",
+  "mitre_id": "T1105",
+  "mitre_name": "Ingress Tool Transfer",
+  "weight": 18,
+  "action": "Identify downloaded file hash + destination, block URL, scan host for the payload."
+ },
+ {
+  "id": "privilege-escalation",
+  "title": "Privilege escalation indicators",
+  "regex": "privilege escalation|added to administrators|event ?id[:\\s]*4732|token impersonation|uac bypass|sudo.*root|seimpersonate",
+  "mitre_id": "T1068",
+  "mitre_name": "Exploitation for Privilege Escalation",
+  "weight": 20,
+  "action": "Verify the change was approved; remove unauthorised admin membership and review the account."
+ },
+ {
+  "id": "malware",
+  "title": "Malware detection",
+  "regex": "malware detected|trojan|backdoor|rootkit|keylogger|stealer|rat detected|virus detected|quarantined",
+  "mitre_id": "T1204",
+  "mitre_name": "User Execution",
+  "weight": 20,
+  "action": "Confirm quarantine/removal, get file hash, hunt hash + C2 across estate, check patient zero."
+ },
+ {
+  "id": "impossible-travel",
+  "title": "Impossible travel / anomalous sign-in",
+  "regex": "impossible travel|anomalous sign-?in|risky sign-?in|unfamiliar sign-?in|token replay|mfa fatigue|push bombing",
+  "mitre_id": "T1078",
+  "mitre_name": "Valid Accounts",
+  "weight": 18,
+  "action": "Revoke sessions, force password reset + MFA re-registration, review mailbox rules and recent actions."
+ },
+ {
+  "id": "suspicious-dns",
+  "title": "Suspicious DNS activity",
+  "regex": "dns tunneling|dga domain|newly registered domain|dns query.*(txt|null) record|high volume dns",
+  "mitre_id": "T1071.004",
+  "mitre_name": "DNS (C2)",
+  "weight": 16,
+  "action": "Block domain at DNS/proxy, identify querying hosts, hunt for payloads."
+ },
+ {
+  "id": "exploit-attempt",
+  "title": "Exploitation attempt",
+  "regex": "exploit attempt|sql injection|\\bsqli\\b|cross-site scripting|\\bxss\\b|remote code execution|\\brce\\b|path traversal|command injection|log4shell",
+  "mitre_id": "T1190",
+  "mitre_name": "Exploit Public-Facing Application",
+  "weight": 20,
+  "action": "Check if the attempt succeeded (response codes, errors, new files/processes); patch + WAF rule."
+ }
+];
+
+function findFindings(text) {
+  const findings = [];
+  for (const p of PATTERNS) {
+    const m = new RegExp(p.regex, "i").exec(text);
+    if (m) {
+      const start = Math.max(0, m.index - 60);
+      const evidence = text.slice(start, m.index + m[0].length + 60).split(/\s+/).join(" ");
+      findings.push({...p, evidence});
+    }
+  }
+  return findings.sort((a, b) => b.weight - a.weight);
+}
+function scoreAlert(iocs, findings) {
+  const breakdown = [];
+  let total = 0;
+  for (const f of findings) {
+    total += f.weight;
+    breakdown.push("+" + f.weight + "  " + f.title + " (" + f.mitre_id + ")");
+  }
+  const pub = iocs.ips.filter(i => i.scope === "public").length;
+  if (pub) { const pts = Math.min(15, 5 * pub); total += pts;
+    breakdown.push("+" + pts + "  " + pub + " public IP(s) to investigate"); }
+  if (iocs.hashes.length) { const pts = Math.min(16, 8 * iocs.hashes.length); total += pts;
+    breakdown.push("+" + pts + "  " + iocs.hashes.length + " file hash(es) present"); }
+  if (iocs.urls.length) { const pts = Math.min(10, 5 * iocs.urls.length); total += pts;
+    breakdown.push("+" + pts + "  " + iocs.urls.length + " URL(s) present"); }
+  if (iocs.domains.length) { const pts = Math.min(9, 3 * iocs.domains.length); total += pts;
+    breakdown.push("+" + pts + "  " + iocs.domains.length + " domain(s) present"); }
+  if (iocs.cves.length) { const pts = Math.min(20, 10 * iocs.cves.length); total += pts;
+    breakdown.push("+" + pts + "  " + iocs.cves.length + " CVE(s) referenced"); }
+  total = Math.min(100, total);
+  const verdict = total >= 75 ? "Critical" : total >= 50 ? "High" :
+    total >= 25 ? "Medium" : total >= 10 ? "Low" : "Informational";
+  return {score: total, verdict, breakdown};
+}
+function reputationLinks(kind, value) {
+  const q = encodeURIComponent(value);
+  if (kind === "ip") return [
+    ["VirusTotal", "https://www.virustotal.com/gui/ip-address/" + q],
+    ["AbuseIPDB", "https://www.abuseipdb.com/check/" + q],
+    ["Shodan", "https://www.shodan.io/host/" + q],
+    ["GreyNoise", "https://viz.greynoise.io/ip/" + q]];
+  if (kind === "domain") return [
+    ["VirusTotal", "https://www.virustotal.com/gui/domain/" + q],
+    ["urlscan", "https://urlscan.io/search/#" + q],
+    ["Shodan", "https://www.shodan.io/search?query=" + q]];
+  if (kind === "url") return [
+    ["VirusTotal", "https://www.virustotal.com/gui/search/" + q],
+    ["urlscan", "https://urlscan.io/search/#" + q]];
+  if (kind === "hash") return [
+    ["VirusTotal", "https://www.virustotal.com/gui/file/" + q],
+    ["MalwareBazaar", "https://bazaar.abuse.ch/browse.php?search=sha256%3A" + q]];
+  if (kind === "cve") return [
+    ["NVD", "https://nvd.nist.gov/vuln/detail/" + q],
+    ["CISA KEV", "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"]];
+  if (kind === "email") return [["VirusTotal search", "https://www.virustotal.com/gui/search/" + q]];
+  return [];
+}
+function analyze(text) {
+  const clean = refang(text);
+  const iocs = extractIocs(clean);
+  const findings = findFindings(clean);
+  const scoring = scoreAlert(iocs, findings);
+  const iocCount = Object.values(iocs).reduce((n, v) => n + v.length, 0);
+  const steps = [];
+  for (const f of findings) if (!steps.includes(f.action)) steps.push(f.action);
+  if (iocCount) steps.push("Check every IOC reputation (links in report) and hunt the same IOCs across SIEM/EDR/proxy/DNS logs.");
+  steps.push("Confirm true positive vs false positive with asset owner / user before closing the ticket.");
+  steps.push("Document timeline, scope (hosts/users affected) and containment actions in the ticket.");
+  const displayIocs = [];
+  const groups = [
+    ["IP", iocs.ips.map(i => [defang(i.value) + " (" + i.scope + ")", "ip", i.value])],
+    ["Domain", iocs.domains.map(d => [defang(d), "domain", d])],
+    ["URL", iocs.urls.map(u => [defang(u), "url", u])],
+    ["Email", iocs.emails.map(e => [defang(e), "email", e])],
+    ["Hash", iocs.hashes.map(h => [h.type + " " + h.value, "hash", h.value])],
+    ["CVE", iocs.cves.map(c => [c, "cve", c])]
+  ];
+  for (const [label, items] of groups)
+    for (const [display, kind, raw] of items)
+      displayIocs.push({type: label, display, links: reputationLinks(kind, raw)});
+  const result = {version: VERSION, verdict: scoring.verdict, score: scoring.score,
+    breakdown: scoring.breakdown, iocs, iocCount, findings, steps, displayIocs};
+  result.ticket = ticketReport(result);
+  return result;
+}
+function ticketReport(a) {
+  const lines = [];
+  lines.push("AlertLens Triage - Verdict: " + a.verdict + " (score " + a.score + "/100)");
+  lines.push("");
+  lines.push("Summary:");
+  lines.push(a.findings.length
+    ? "  Detected: " + a.findings.map(f => f.title + " [" + f.mitre_id + " " + f.mitre_name + "]").join("; ")
+    : "  No known suspicious-activity pattern matched. Manual review still required.");
+  lines.push("  IOCs extracted: " + a.iocCount);
+  lines.push("");
+  lines.push("Score breakdown:");
+  for (const b of a.breakdown) lines.push("  " + b);
+  lines.push("");
+  lines.push("IOCs (defanged):");
+  for (const d of a.displayIocs) lines.push("  " + d.type + " " + d.display);
+  lines.push("");
+  lines.push("Recommended next steps:");
+  a.steps.forEach((s, i) => lines.push("  " + (i + 1) + ". " + s));
+  lines.push("");
+  lines.push("Automated triage aid only. Analyst must confirm true/false positive before action.");
+  lines.push("Generated with AlertLens by Alexander (Bhargav Subrahmanyam)");
+  return lines.join("\n") + "\n";
+}
+
+if (typeof document !== "undefined") {
+  const COLORS = {Critical:"#ef4444", High:"#f97316", Medium:"#eab308",
+                  Low:"#22c55e", Informational:"#38bdf8"};
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c =>
+    ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  $("sample").onclick = () => { $("alert").value = SAMPLE_ALERT; };
+  $("clear").onclick = () => {
+    $("alert").value = ""; $("results").classList.add("hidden"); $("error").textContent = "";
+  };
+  $("copy").onclick = async () => {
+    await navigator.clipboard.writeText($("ticket").value);
+    $("copied").textContent = "Copied!";
+  };
+  $("analyze").onclick = () => {
+    $("error").textContent = "";
+    const text = $("alert").value.trim();
+    if (!text) { $("error").textContent = "Paste an alert first, or click Load Sample."; return; }
+    const a = analyze(text);
+    const color = COLORS[a.verdict] || "#38bdf8";
+    $("badge").textContent = a.verdict + " · " + a.score + "/100 · " +
+      a.iocCount + " IOCs · " + a.findings.length + " findings";
+    $("badge").style.background = color;
+    $("barfill").style.width = a.score + "%";
+    $("barfill").style.background = color;
+    $("breakdown").innerHTML = a.breakdown.length
+      ? a.breakdown.map(b => "<li>" + esc(b) + "</li>").join("")
+      : "<li>No scoring factors.</li>";
+    $("findings").innerHTML = a.findings.length
+      ? a.findings.map(f =>
+          '<div class="finding"><strong>' + esc(f.title) + '</strong> ' +
+          '<span class="mitre">' + esc(f.mitre_id) + " " + esc(f.mitre_name) + "</span> (+" + f.weight + ")" +
+          "<br><code>" + esc(f.evidence) + "</code><br>" + esc(f.action) + "</div>").join("")
+      : "<p>No known pattern matched. Manual review still required.</p>";
+    $("iocs").innerHTML = a.displayIocs.length
+      ? a.displayIocs.map(i =>
+          "<tr><td>" + esc(i.type) + "</td><td><code>" + esc(i.display) + "</code></td><td>" +
+          i.links.map(l => '<a href="' + esc(l[1]) + '" target="_blank" rel="noopener">' +
+            esc(l[0]) + "</a>").join(" · ") + "</td></tr>").join("")
+      : '<tr><td colspan="3">No IOCs found.</td></tr>';
+    $("steps").innerHTML = a.steps.map(s => "<li>" + esc(s) + "</li>").join("");
+    $("ticket").value = a.ticket;
+    $("results").classList.remove("hidden");
+    $("results").scrollIntoView({behavior:"smooth"});
+  };
+}
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {analyze, extractIocs, refang, defang, SAMPLE_ALERT, VERSION};
+}
+</script>
+</body>
+</html>
