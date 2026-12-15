@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AlertLens — SOC Alert Triage Tool</title>
+<meta property="og:title" content="AlertLens — SOC Alert Triage Tool">
+<meta property="og:description" content="Paste a SOC alert. Get IOCs, MITRE findings, live VirusTotal/AbuseIPDB/Shodan results and a ticket report — free.">
+<meta property="og:image" content="https://mralexander0007.github.io/AlertLens/banner.png">
+<meta property="og:url" content="https://mralexander0007.github.io/AlertLens/">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Paste a SOC alert. Get IOCs, MITRE ATT&CK findings, an explainable risk score and a ready ticket report — free, in your browser. Created by Alexander.">
 <style>
   * { box-sizing: border-box; }
@@ -72,7 +77,13 @@
   <h1>Alert<span>Lens</span></h1>
   <div class="sub">SOC Alert Triage Tool — paste an alert, get IOCs, MITRE ATT&amp;CK findings,
   an explainable risk score and a ready ticket report, in seconds.</div>
-  <div class="privacy">🔒 100% in your browser — alert text is never sent to any server. Do not paste real secrets or customer data.</div>
+  <div class="privacy">🔒 Alert text stays in your browser — only IOCs are sent for live API checks. Do not paste real secrets or customer data.</div>
+  <div>
+    <a href="?demo=1"><button class="primary">▶ Live Demo (10 sec)</button></a>
+    <a href="https://github.com/MrAlexander0007/AlertLens" target="_blank" rel="noopener"><button class="ghost">⭐ Star on GitHub</button></a>
+    <a href="https://buymeacoffee.com/mralexander" target="_blank" rel="noopener"><button class="ghost">☕ Support</button></a>
+    <a href="daily-ioc.html"><button class="ghost">🗓️ Daily IOC Feed</button></a>
+  </div>
 
   <div class="features">
     <div class="feature"><strong>IOC Extraction</strong><br>IPs, domains, URLs, emails, hashes, CVEs — defanged for safe sharing.</div>
@@ -97,6 +108,12 @@
       <div class="bar"><div id="barfill"></div></div>
       <h2>Why this score</h2>
       <ul id="breakdown"></ul>
+    </div>
+    <div class="card"><h2>Share this result</h2>
+      <button class="primary" id="sharecard">⬇ Download Share Card (PNG)</button>
+      <button class="ghost" id="copylinkedin">Copy LinkedIn Post</button>
+      <button class="ghost" id="copyx">Copy X Post</button>
+      <span id="shared"></span>
     </div>
     <div class="card"><h2>Findings (MITRE ATT&amp;CK)</h2><div id="findings"></div></div>
     <div class="card"><h2>IOCs (defanged)</h2>
@@ -131,7 +148,7 @@
 </div>
 <script>
 "use strict";
-const VERSION = "1.6.1";
+const VERSION = "1.7.0";
 const SAMPLE_ALERT = [
   "[SIEM Alert] Multiple failed login attempts followed by success",
   "Host: WS-FIN-042  User: j.doe  Source IP: 185.220.101.47",
@@ -556,6 +573,55 @@ if (typeof document !== "undefined") {
         ". Check the backend URL and that the Worker is deployed.";
     }
   };
+
+  const SITE = "https://mralexander0007.github.io/AlertLens/";
+  const shareText = (platform) => {
+    const a = window.__alertlensLast;
+    if (!a) return "";
+    const top = a.findings.slice(0, 3).map(f => "• " + f.title + " (" + f.mitre_id + ")").join("\n");
+    return "🚨 SOC alert triaged with AlertLens: " + a.verdict + " " + a.score + "/100\n" +
+      a.iocCount + " IOCs · " + a.findings.length + " MITRE findings\n" + top +
+      "\n\nLive VirusTotal, AbuseIPDB, Shodan, GreyNoise + NVD dashboards, free:\n" + SITE + "?demo=1" +
+      (platform === "x" ? "\n#SOC #CyberSecurity #BlueTeam" :
+        "\n\n#SOC #CyberSecurity #BlueTeam #ThreatIntelligence #MITREATTACK");
+  };
+  $("copylinkedin").onclick = async () => {
+    await navigator.clipboard.writeText(shareText("linkedin"));
+    $("shared").textContent = "LinkedIn post copied!";
+  };
+  $("copyx").onclick = async () => {
+    await navigator.clipboard.writeText(shareText("x"));
+    $("shared").textContent = "X post copied!";
+  };
+  $("sharecard").onclick = () => {
+    const a = window.__alertlensLast;
+    if (!a) return;
+    const c = document.createElement("canvas"); c.width = 1200; c.height = 630;
+    const x = c.getContext("2d");
+    x.fillStyle = "#0b1220"; x.fillRect(0, 0, 1200, 630);
+    x.fillStyle = "#22d3ee"; x.fillRect(0, 0, 1200, 10);
+    x.font = "800 54px system-ui, Arial"; x.fillStyle = "#e5eefc";
+    x.fillText("Alert", 60, 100); x.fillStyle = "#22d3ee"; x.fillText("Lens", 215, 100);
+    x.font = "400 26px system-ui, Arial"; x.fillStyle = "#94a3b8";
+    x.fillText("SOC Alert Triage — live API dashboards", 60, 145);
+    const color = COLORS[a.verdict] || "#38bdf8";
+    x.fillStyle = color; x.beginPath(); x.roundRect(60, 190, 520, 120, 24); x.fill();
+    x.fillStyle = "#0b1220"; x.font = "800 56px system-ui, Arial";
+    x.fillText(a.verdict + "  " + a.score + "/100", 90, 268);
+    x.fillStyle = "#e5eefc"; x.font = "700 30px system-ui, Arial";
+    x.fillText(a.iocCount + " IOCs   ·   " + a.findings.length + " MITRE findings", 60, 375);
+    x.font = "400 27px system-ui, Arial"; x.fillStyle = "#cbd5e1";
+    a.findings.slice(0, 3).forEach((f, i) =>
+      x.fillText("• " + f.title + " (" + f.mitre_id + ")", 60, 430 + i * 42));
+    x.font = "700 26px system-ui, Arial"; x.fillStyle = "#22d3ee";
+    x.fillText("Try free: mralexander0007.github.io/AlertLens/?demo=1", 60, 575);
+    x.font = "400 22px system-ui, Arial"; x.fillStyle = "#64748b";
+    x.fillText("Created by Alexander", 930, 575);
+    const link = document.createElement("a");
+    link.download = "alertlens-" + a.verdict.toLowerCase() + "-" + a.score + ".png";
+    link.href = c.toDataURL("image/png"); link.click();
+    $("shared").textContent = "Share card downloaded!";
+  };
   $("enrich").onclick = runEnrich;
   $("analyze").onclick = () => {
     $("error").textContent = "";
@@ -590,6 +656,14 @@ if (typeof document !== "undefined") {
     $("results").scrollIntoView({behavior:"smooth"});
     if ($("autoenrich").checked) runEnrich();
   };
+  const params = new URLSearchParams(location.search);
+  if (params.get("demo") === "1") {
+    $("alert").value = SAMPLE_ALERT;
+    $("analyze").click();
+  } else if (params.get("q")) {
+    $("alert").value = params.get("q");
+    $("analyze").click();
+  }
 }
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {analyze, extractIocs, refang, defang, SAMPLE_ALERT, VERSION};

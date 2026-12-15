@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily IOC Feed — Malicious IPs Today | AlertLens</title>
+<meta name="description" content="Today's malicious IP indicators from Feodo Tracker, defanged for safe sharing. Free daily IOC feed by AlertLens, created by Alexander.">
+<style>body{font-family:system-ui,'Segoe UI',Arial,sans-serif;background:#0b1220;color:#e5eefc;margin:0;padding:24px;line-height:1.55}
+.wrap{max-width:980px;margin:auto}h1{font-size:36px;margin:0}h1 span{color:#22d3ee}
+.sub{color:#94a3b8}.card{background:#111c33;border:1px solid #1e3a5f;border-radius:14px;padding:18px;margin-top:16px}
+input{width:100%;background:#0b1220;color:#e5eefc;border:1px solid #1e3a5f;border-radius:10px;padding:12px;font-size:16px;box-sizing:border-box}
+button{border:0;border-radius:10px;padding:12px 20px;font-weight:700;cursor:pointer;margin-top:12px;font-size:15px;background:#22d3ee;color:#082f3a}
+table{width:100%;border-collapse:collapse;font-size:13.5px}th{background:#13233f;color:#7dd3fc;text-transform:uppercase;font-size:11px;letter-spacing:.06em;text-align:left;padding:10px 12px}
+td{padding:10px 12px;border-bottom:1px solid #16283f}tbody tr:nth-child(even){background:rgba(56,189,248,.04)}
+a{color:#38bdf8}code{color:#a5f3fc}footer{color:#64748b;margin-top:26px;font-size:13px}.tblwrap{overflow-x:auto;border:1px solid #1e3a5f;border-radius:10px}</style></head><body><div class="wrap">
+<h1>Alert<span>Lens</span> Daily IOC Feed</h1>
+<p class="sub">Fresh malicious IP indicators, updated daily from Feodo Tracker (abuse.ch), defanged for safe sharing.</p>
+<p><a href="./?demo=1">▶ Try AlertLens live demo</a> · <a href="./">SOC Alert Triage Tool</a> · <a href="ip-checker.html">IP Reputation Checker</a></p>
+<div class="card"><h2 id="date">Loading today's IOCs…</h2>
+<div class="tblwrap"><table><thead><tr><th>IP (defanged)</th><th>Port</th><th>Status</th><th>Malware</th><th>Country</th><th>Network</th><th>First Seen</th></tr></thead>
+<tbody id="rows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div>
+<p class="sub">Source: Feodo Tracker by abuse.ch. Indicators are for defensive blocking and triage; verify before action.</p></div>
+<footer>Created by <strong>Alexander</strong> — Cyber Security Engineer, Bug Bounty Hunter, SOC Analyst</footer>
+</div><script>
+fetch("https://alertlens-api.steep-thunder-4680.workers.dev/daily").then(r=>r.json()).then(d=>{
+  document.getElementById("date").textContent = "Malicious IPs — " + d.date + " (" + d.count + " indicators)";
+  document.getElementById("rows").innerHTML = d.iocs.map(i =>
+    "<tr><td><code>"+i.ip+"</code></td><td>"+i.port+"</td><td>"+i.status+"</td><td>"+i.malware+
+    "</td><td>"+i.country+"</td><td>"+i.asName+"</td><td>"+i.firstSeen+"</td></tr>").join("");
+}).catch(()=>{ document.getElementById("rows").innerHTML =
+  '<tr><td colspan="7">Feed temporarily unavailable — try again shortly.</td></tr>'; });
+</script></body></html>
