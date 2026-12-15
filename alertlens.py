@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 AlertLens - SOC Alert Triage Tool
-Created by Alexander (Bhargav Subrahmanyam)
+Created by Alexander
 
 Paste any SOC alert / log / email / ticket text and get, in seconds:
   * every IOC extracted (IP, domain, URL, email, hash, CVE) - defanged
@@ -573,7 +573,7 @@ def markdown_report(a: dict) -> str:
     lines += ["", "## Recommended next steps", ""]
     lines += [f"{i}. {s}" for i, s in enumerate(a["next_steps"], 1)]
     lines += ["", "---", f"*{a['note']}*", "",
-              "*Created by Alexander (Bhargav Subrahmanyam) — AlertLens v" + VERSION + "*"]
+              "*Created by Alexander — AlertLens v" + VERSION + "*"]
     return "\n".join(lines) + "\n"
 
 
@@ -651,7 +651,7 @@ footer{{color:#64748b;margin-top:28px;font-size:13px}}
 <table><tr><th>Type</th><th>Indicator</th><th>Reputation checks</th></tr>{ioc_rows()}</table></div>
 {enrichment}
 <div class="card"><h2>Recommended next steps</h2><ol>{steps}</ol></div>
-<footer>{esc(a['note'])}<br>Created by Alexander (Bhargav Subrahmanyam) · AlertLens v{VERSION}</footer>
+<footer>{esc(a['note'])}<br>Created by Alexander · AlertLens v{VERSION}</footer>
 </div></body></html>
 """
 

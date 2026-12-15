@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 AlertLens Web UI - HTML/CSS/JavaScript frontend, Python brain.
-Created by Alexander (Bhargav Subrahmanyam)
+Created by Alexander
 
 Run:  python3 alertlens_web.py
 Then: open http://127.0.0.1:8766 in your browser.
@@ -123,7 +123,7 @@ PAGE = r"""<!DOCTYPE html>
     </div>
   </div>
 
-  <footer>Created by Alexander (Bhargav Subrahmanyam) · AlertLens ·
+  <footer>Created by Alexander · AlertLens ·
   Triage aid only — analyst confirms true/false positive.</footer>
 </div>
 <script>

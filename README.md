@@ -10,7 +10,7 @@
 
 Click **Load Sample → Analyze Alert**. Analysis runs 100% in your browser (HTML/CSS/JavaScript) — alert text is never sent to any server.
 
-Created by **Alexander (Bhargav Subrahmanyam)** — Cyber Security Engineer, Bug Bounty Hunter, SOC Analyst.
+Created by **Alexander** — Cyber Security Engineer, Bug Bounty Hunter, SOC Analyst.
 [LinkedIn](https://www.linkedin.com/in/bhargavinfo/) · Creator of [DorkHunter](https://github.com/MrAlexander0007/DorkHunter)
 
 

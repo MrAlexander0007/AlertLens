@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AlertLens — SOC Alert Triage Tool</title>
-<meta name="description" content="Paste a SOC alert. Get IOCs, MITRE ATT&CK findings, an explainable risk score and a ready ticket report — free, in your browser. Created by Alexander (Bhargav Subrahmanyam).">
+<meta name="description" content="Paste a SOC alert. Get IOCs, MITRE ATT&CK findings, an explainable risk score and a ready ticket report — free, in your browser. Created by Alexander.">
 <style>
   * { box-sizing: border-box; }
   body { font-family: system-ui, "Segoe UI", Arial, sans-serif; background:#0b1220;
@@ -87,7 +87,7 @@
     </div>
   </div>
 
-  <footer>Created by <strong>Alexander (Bhargav Subrahmanyam)</strong> — Cyber Security Engineer, Bug Bounty Hunter, SOC Analyst ·
+  <footer>Created by <strong>Alexander</strong> — Cyber Security Engineer, Bug Bounty Hunter, SOC Analyst ·
   <a href="https://github.com/MrAlexander0007/AlertLens">GitHub</a> ·
   <a href="https://www.linkedin.com/in/bhargavinfo/">LinkedIn</a> ·
   Creator of <a href="https://github.com/MrAlexander0007/DorkHunter">DorkHunter</a><br>
@@ -424,7 +424,7 @@ function ticketReport(a) {
   a.steps.forEach((s, i) => lines.push("  " + (i + 1) + ". " + s));
   lines.push("");
   lines.push("Automated triage aid only. Analyst must confirm true/false positive before action.");
-  lines.push("Generated with AlertLens by Alexander (Bhargav Subrahmanyam)");
+  lines.push("Generated with AlertLens by Alexander");
   return lines.join("\n") + "\n";
 }
 
