@@ -1,24 +1,26 @@
-# AlertLens — SOC Alert Triage Tool
+# AlertLens - SOC Alert Triage Tool
 
 ![AlertLens](banner.png)
 
-**Paste any SOC alert. Get IOCs, MITRE findings, an explainable risk score, and a ready-to-paste ticket report in seconds.**
+**Paste any SOC alert. Get IOCs, MITRE findings, an explainable risk score, live reputation dashboards, deep analysis, and a designed PDF / DOCX report in seconds.**
 
-## 🌐 Live Website — No Install
+## Live Website - No Install
 
 **Use AlertLens free in your browser: https://mralexander0007.github.io/AlertLens/**
 
-Click **Load Sample → Analyze Alert**. Analysis runs 100% in your browser (HTML/CSS/JavaScript) — alert text is never sent to any server.
+Try the 10-second auto demo: https://mralexander0007.github.io/AlertLens/?demo=1
 
-Created by **Alexander** — Cyber Security Engineer, Bug Bounty Hunter, SOC Analyst.
-[LinkedIn](https://www.linkedin.com/in/bhargavinfo/) · Creator of [DorkHunter](https://github.com/MrAlexander0007/DorkHunter)
+Click **Load Sample -> Analyze Alert**. Triage runs in your browser. Live enrichment sends only the extracted IOCs (never the alert text) to the AlertLens backend, which checks them against VirusTotal, AbuseIPDB, Shodan, GreyNoise, MalwareBazaar and NVD. Untick auto-enrich for sensitive internal alerts. urlscan is coming soon.
 
+Created by **Alexander** - Cyber Security Engineer, Bug Bounty Hunter, SOC Analyst.
+[LinkedIn](https://www.linkedin.com/in/bhargavinfo/) - Creator of [DorkHunter](https://github.com/MrAlexander0007/DorkHunter)
 
 ## Results / Proof of Concept
 
-Real run on the built-in synthetic sample (v1.1.0): **Critical, 90/100**,
+Real run on the built-in synthetic sample (v1.9.0): **Critical, 90/100**,
 8 IOCs extracted, 3 MITRE findings (Encoded PowerShell `T1059.001`,
-Brute Force `T1110`, Phishing `T1566`). Full steps, output and IOC table:
+Brute Force `T1110`, Phishing `T1566`), live provider tables, deep
+analysis, and a designed PDF report download. Full steps and IOC table:
 [POC.md](POC.md).
 
 ## Why AlertLens?
@@ -26,31 +28,43 @@ Brute Force `T1110`, Phishing `T1566`). Full steps, output and IOC table:
 SOC L1/L2 triage is repetitive: copy IPs, domains, URLs and hashes out of an
 alert, defang them, check reputation one by one, map the behaviour to MITRE,
 decide severity, then write the ticket. AlertLens does that first pass for you
-— locally, with every score point explained. The analyst still makes the
-final true-positive / false-positive call.
+- with every score point explained. The analyst still makes the final
+true-positive / false-positive call.
 
 ## Features
 
-- **IOC extraction** — IPv4 (public/private/loopback), domains, URLs, emails,
+- **IOC extraction** - IPv4 (public/private/loopback), domains, URLs, emails,
   MD5/SHA1/SHA256/SHA512 hashes, CVEs. Defanged input (`hxxp://evil[.]com`)
   is understood; output IOCs are defanged for safe sharing.
-- **MITRE ATT&CK findings** — 18 suspicious-activity patterns: brute force,
+- **MITRE ATT&CK findings** - 18 suspicious-activity patterns: brute force,
   encoded PowerShell, credential dumping, ransomware, phishing, C2 beaconing,
   exfiltration, persistence, lateral movement, defence evasion, LOLBin
   downloads, privilege escalation, malware, impossible travel, suspicious DNS,
-  exploitation attempts, and more — each with evidence snippet + action.
-- **Explainable risk score** — 0–100, Low → Critical, with a line-by-line
+  exploitation attempts, and more - each with evidence snippet + action.
+- **Explainable risk score** - 0-100, Low to Critical, with a line-by-line
   breakdown of every point. No black box.
-- **Reputation links** — VirusTotal, AbuseIPDB, Shodan, GreyNoise, urlscan,
-  MalwareBazaar, NVD — one click per IOC in the HTML report.
-- **Optional API enrichment (opt-in)** — `--enrich` queries VirusTotal,
-  AbuseIPDB and Shodan with your own keys from a local `.env`.
-- **Reports** — `report.html` (browser, clickable), `ticket.txt`
-  (copy-paste into your SOC ticket), `report.md`, `result.json`.
-- **Private by default** — zero network calls unless you pass `--enrich`.
+- **Live reputation dashboards** - a separate clean table per provider:
+  VirusTotal, AbuseIPDB, Shodan, GreyNoise, MalwareBazaar and NVD
+  (full CVE description + CVSS). urlscan coming soon.
+- **Deep analysis** - executive summary with confidence, MITRE attack chain
+  with evidence, scope / IOC inventory, findings detail, false positive
+  checks, and evidence gaps / next telemetry.
+- **Detection content** - a Sigma rule, a Splunk SPL hunt query, and a
+  Microsoft Defender KQL hunt query generated from the alert.
+- **Response playbook** - Contain / Eradicate / Recover / Validate steps,
+  plus a ready-to-paste ticket report for your SOC queue.
+- **Designed report download** - one click gives a full PDF or DOCX report
+  with the AlertLens logo, verdict badge, section bars, watermark, footer
+  and page numbers. Not plain text.
+- **Daily IOC feed + checker pages** - a daily indicator feed, plus IP,
+  domain, hash and CVE checker pages:
+  https://mralexander0007.github.io/AlertLens/daily-ioc.html
+- **Private by design** - alert text stays in your browser. Only IOCs are
+  sent for live enrichment, and you can untick auto-enrich. The Python CLI
+  makes zero network calls unless you pass `--enrich` with your own keys.
   Stdlib-only Python 3.10+, no `pip install`.
 
-## Quick start — Local Web UI (HTML/CSS/JavaScript + Python)
+## Quick start - Local Web UI (HTML/CSS/JavaScript + Python)
 
 ```bash
 python3 alertlens_web.py
@@ -58,9 +72,9 @@ python3 alertlens_web.py
 # Click "Load Sample" -> "Analyze Alert"
 ```
 
-The Web UI runs locally only (127.0.0.1); alert text never leaves your machine.
+The local Web UI runs on 127.0.0.1 only; alert text never leaves your machine.
 
-## Quick start — CLI (Python)
+## Quick start - CLI (Python)
 
 ```bash
 # 1. Try the built-in synthetic sample
@@ -69,7 +83,7 @@ python3 alertlens.py --sample
 # 2. Analyse an alert file
 python3 alertlens.py samples/sample_alert.txt
 
-# 3. Paste mode — paste alert text, then Ctrl-D
+# 3. Paste mode - paste alert text, then Ctrl-D
 python3 alertlens.py --paste
 
 # 4. Direct text
@@ -81,12 +95,13 @@ browser; paste `ticket.txt` into your ticket.
 
 ## API Enrichment (live reputation)
 
-The website has an **Enrich IOCs via APIs** button for live VirusTotal,
-AbuseIPDB, Shodan, urlscan, GreyNoise, MalwareBazaar and NVD results.
-GitHub Pages is static, so keys can never live in the website code.
-Deploy the free Cloudflare Worker backend in [`worker/`](worker/README.md),
-add your API keys there as **secrets**, then paste the Worker URL into
-the website once. Only IOCs are sent to the backend — never alert text.
+The live website enriches IOCs automatically through a small Cloudflare
+Worker backend, because GitHub Pages is static and API keys can never live
+in website code. Keys are stored as Worker **secrets**, never in this repo.
+To run your own backend, deploy the free Worker in
+[`worker/`](worker/README.md), add your API keys there as secrets, then set
+the Worker URL in the website. Only IOCs are sent to the backend - never
+alert text.
 
 ## Optional: API enrichment (CLI)
 
@@ -96,7 +111,7 @@ python3 alertlens.py samples/sample_alert.txt --enrich
 ```
 
 Supported keys: `VIRUSTOTAL_API_KEY`, `ABUSEIPDB_API_KEY`, `SHODAN_API_KEY`, `URLSCAN_API_KEY`, `GREYNOISE_API_KEY`, `MALWAREBAZAAR_API_KEY`, `NVD_API_KEY`.
-Enrichment sends IOCs (public IPs / hashes) to those services — that is why
+Enrichment sends IOCs (public IPs / hashes) to those services - that is why
 it is opt-in. Follow your organisation's policy before sending any IOC from a
 real incident to a third party.
 
@@ -116,13 +131,12 @@ python3 -m unittest discover -s tests -v
 
 ## Roadmap
 
+- urlscan live dashboard (coming soon)
 - Phishing email header analysis (SPF/DKIM/DMARC, Received chain)
 - Windows Event Log / CSV / JSON log import
-- Sigma-rule suggestions per finding
-- SIEM query generation (Splunk SPL / Sentinel KQL) for IOC hunting
+- Bulk IOC checks and saved cases
 
-
-## Support AlertLens ☕
+## Support AlertLens
 
 If AlertLens saves you triage time, you can support development:
 
@@ -131,4 +145,4 @@ If AlertLens saves you triage time, you can support development:
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT - see [LICENSE](LICENSE).
