@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 48 48%27%3E%3Ccircle cx=%2724%27 cy=%2724%27 r=%2717%27 fill=%27none%27 stroke=%27%2322d3ee%27 stroke-width=%274%27/%3E%3Ccircle cx=%2724%27 cy=%2724%27 r=%276%27 fill=%27%2322d3ee%27/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AlertLens - SOC Alert Triage Tool</title>
 <meta property="og:title" content="AlertLens - SOC Alert Triage Tool">
@@ -70,10 +71,40 @@
   .bad{color:#f87171;font-weight:800}
   .good{color:#4ade80;font-weight:700}
   @media (max-width:820px){.provider-grid{grid-template-columns:1fr}.provider-card.wide{grid-column:auto}}
+
+  body{background:radial-gradient(900px 500px at 20% -10%,#123a5f 0,transparent 60%),radial-gradient(800px 450px at 90% 0,#0e2a4a 0,transparent 55%),#0b1220}
+  .topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 4px;background:rgba(11,18,32,.88);backdrop-filter:blur(10px);border-bottom:1px solid #1e3a5f;margin-bottom:22px}
+  .brand{display:flex;align-items:center;gap:11px;font-size:22px;font-weight:800;color:#e5eefc;text-decoration:none}
+  .brand span{color:#22d3ee}
+  .navlinks{display:flex;gap:16px;flex-wrap:wrap}
+  .navlinks a{color:#a8c3e0;text-decoration:none;font-weight:600;font-size:14.5px}
+  .navlinks a:hover{color:#22d3ee}
+  .hero{text-align:left;padding:10px 0 4px}
+  .hero h1{font-size:52px;letter-spacing:-.02em}
+  .card{box-shadow:0 14px 34px rgba(0,0,0,.35);border-radius:18px}
+  .feature{box-shadow:0 10px 24px rgba(0,0,0,.28)}
+  button{transition:transform .12s ease,filter .12s ease}
+  button:hover{transform:translateY(-1px)}
+  .primary{background:linear-gradient(135deg,#22d3ee,#38bdf8);box-shadow:0 8px 20px rgba(34,211,238,.28)}
+  .badge{box-shadow:0 10px 24px rgba(0,0,0,.35)}
+  #deep details{background:#0d1730;border:1px solid #1e3a5f;border-radius:12px;padding:12px 16px;margin:10px 0}
+  #deep summary{cursor:pointer;font-weight:800;color:#7dd3fc;font-size:16px}
+  #deep ul{margin:10px 0 4px}
+  footer{border-top:1px solid #1e3a5f;padding-top:16px}
+  @media(max-width:700px){.hero h1{font-size:38px}.navlinks{display:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
+  <nav class="topbar">
+    <a class="brand" href="./"><svg width="38" height="38" viewBox="0 0 48 48" aria-label="AlertLens logo"><circle cx="24" cy="24" r="17" fill="none" stroke="#22d3ee" stroke-width="4"/><circle cx="24" cy="24" r="6" fill="#22d3ee"/><path d="M24 2v8M24 38v8M2 24h8M38 24h8" stroke="#22d3ee" stroke-width="4" stroke-linecap="round"/></svg> Alert<span>Lens</span></a>
+    <div class="navlinks">
+      <a href="?demo=1">Live Demo</a><a href="daily-ioc.html">Daily IOC</a>
+      <a href="ip-checker.html">IP Checker</a><a href="cve-checker.html">CVE Checker</a>
+      <a href="https://github.com/MrAlexander0007/AlertLens" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </nav>
+  <div class="hero">
   <h1>Alert<span>Lens</span></h1>
   <div class="sub">SOC Alert Triage Tool - paste an alert, get IOCs, MITRE ATT&amp;CK findings,
   an explainable risk score and a ready ticket report, in seconds.</div>
@@ -85,6 +116,7 @@
     <a href="daily-ioc.html"><button class="ghost">🗓️ Daily IOC Feed</button></a>
   </div>
 
+  </div>
   <div class="features">
     <div class="feature"><strong>IOC Extraction</strong><br>IPs, domains, URLs, emails, hashes, CVEs - defanged for safe sharing.</div>
     <div class="feature"><strong>MITRE Findings</strong><br>18 suspicious-activity patterns mapped to MITRE ATT&amp;CK.</div>
@@ -144,7 +176,7 @@
     </div>
   </div>
 
-  <footer>Created by <strong>Alexander</strong> - Cyber Security Engineer, Bug Bounty Hunter, SOC Analyst ·
+  <footer><svg width="38" height="38" viewBox="0 0 48 48" aria-label="AlertLens logo"><circle cx="24" cy="24" r="17" fill="none" stroke="#22d3ee" stroke-width="4"/><circle cx="24" cy="24" r="6" fill="#22d3ee"/><path d="M24 2v8M24 38v8M2 24h8M38 24h8" stroke="#22d3ee" stroke-width="4" stroke-linecap="round"/></svg><br>Created by <strong>Alexander</strong> - Cyber Security Engineer, Bug Bounty Hunter, SOC Analyst ·
   <a href="https://github.com/MrAlexander0007/AlertLens">GitHub</a> ·
   <a href="https://www.linkedin.com/in/bhargavinfo/">LinkedIn</a> ·
   Creator of <a href="https://github.com/MrAlexander0007/DorkHunter">DorkHunter</a><br>
@@ -152,7 +184,7 @@
 </div>
 <script>
 "use strict";
-const VERSION = "1.8.0";
+const VERSION = "1.9.0";
 const SAMPLE_ALERT = [
   "[SIEM Alert] Multiple failed login attempts followed by success",
   "Host: WS-FIN-042  User: j.doe  Source IP: 185.220.101.47",
@@ -617,34 +649,111 @@ function wrapLine(line, width) {
   out.push(s); return out;
 }
 function buildPdfBytes(a, enrichData) {
-  const lines = ["AlertLens - Full SOC Triage Report",
-    "Verdict: " + a.verdict + "  Score: " + a.score + "/100  Confidence: " + a.deep.confidence,
-    "Generated: " + new Date().toISOString(), "Created by Alexander", ""];
+  const esc = s => String(s).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)")
+    .replace(/[^\x20-\x7E]/g, "-");
+  const verdictColor = {Critical: "0.85 0.15 0.15", High: "0.95 0.45 0.10",
+    Medium: "0.95 0.75 0.10", Low: "0.20 0.70 0.35", Informational: "0.15 0.55 0.85"}[a.verdict] || "0.15 0.55 0.85";
+  // Build a flow of draw items: {type, text}
+  const flow = [];
   for (const s of reportSections(a, enrichData)) {
-    lines.push("", "== " + s.title + " ==");
-    for (const l of s.lines) lines.push(...wrapLine(l, 96));
+    flow.push({type: "h", text: s.title});
+    for (const l of s.lines) {
+      const wrapped = wrapLine(l, s.code ? 92 : 98);
+      wrapped.forEach((w, i) => flow.push({type: s.code ? "code" : (i === 0 && !/^\s/.test(l) ? "bullet" : "text"), text: w}));
+    }
+    flow.push({type: "gap", text: ""});
   }
   const pages = [];
-  for (let i = 0; i < lines.length; i += 46) pages.push(lines.slice(i, i + 46));
-  const esc = s => s.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)")
-    .replace(/[^\x20-\x7E]/g, "-");
-  let objs = [];
-  const pageIds = pages.map((_, i) => 4 + i * 2);
+  let page = [], y = 642;
+  const newPage = () => { pages.push(page); page = []; y = 760; };
+  for (const item of flow) {
+    const h = item.type === "h" ? 30 : item.type === "gap" ? 10 : 15;
+    if (y - h < 56) newPage();
+    page.push({...item, y});
+    y -= h;
+  }
+  pages.push(page);
+  const circle = (cx, cy, r, op) => {
+    const k = 0.5523 * r;
+    return cx + r + " " + cy + " m " + (cx + r) + " " + (cy + k) + " " + (cx + k) + " " + (cy + r) + " " + cx + " " + (cy + r) + " c " +
+      (cx - k) + " " + (cy + r) + " " + (cx - r) + " " + (cy + k) + " " + (cx - r) + " " + cy + " c " +
+      (cx - r) + " " + (cy - k) + " " + (cx - k) + " " + (cy - r) + " " + cx + " " + (cy - r) + " c " +
+      (cx + k) + " " + (cy - r) + " " + (cx + r) + " " + (cy - k) + " " + (cx + r) + " " + cy + " c " + op + "\n";
+  };
+  const header = (first) => {
+    let c = "";
+    // Watermark diagonal
+    c += "q 0.92 0.95 0.99 rg BT /F2 54 Tf 0.707 0.707 -0.707 0.707 120 300 Tm " +
+      "(AlertLens) Tj ET Q\n";
+    if (first) {
+      c += "0.04 0.07 0.13 rg 0 742 595 100 re f\n";
+      c += "0.13 0.83 0.93 rg 0 738 595 4 re f\n";
+      // Lens logo: outer ring + inner dot
+      c += "0.13 0.83 0.93 RG 3 w " + circle(78, 792, 22, "S");
+      c += "0.13 0.83 0.93 rg " + circle(78, 792, 7, "f");
+      c += "BT /F2 30 Tf 1 1 1 rg 112 782 Td (Alert) Tj 0.13 0.83 0.93 rg (Lens) Tj ET\n";
+      c += "BT /F1 12 Tf 0.65 0.75 0.88 rg 112 760 Td (SOC Alert Triage - Full Report) Tj ET\n";
+      c += "BT /F1 10 Tf 0.65 0.75 0.88 rg 400 782 Td (Created by Alexander) Tj ET\n";
+      c += "BT /F1 9 Tf 0.65 0.75 0.88 rg 400 764 Td (" + esc(new Date().toISOString().slice(0, 10)) + ") Tj ET\n";
+      // Verdict badge
+      c += verdictColor + " rg 42 668 250 46 re f\n";
+      c += "BT /F2 20 Tf 1 1 1 rg 58 683 Td (" + esc(a.verdict + "  " + a.score + "/100") + ") Tj ET\n";
+      c += "BT /F1 11 Tf 0.15 0.20 0.30 rg 312 690 Td (" +
+        esc("Confidence: " + a.deep.confidence + "   IOCs: " + a.iocCount +
+            "   Findings: " + a.findings.length) + ") Tj ET\n";
+      c += "BT /F1 10 Tf 0.35 0.42 0.55 rg 312 672 Td (" +
+        esc("Tactics: " + (a.deep.tactics.join(", ") || "none")) + ") Tj ET\n";
+    } else {
+      c += "0.04 0.07 0.13 rg 0 806 595 36 re f\n";
+      c += "BT /F2 13 Tf 1 1 1 rg 42 818 Td (AlertLens) Tj 0.13 0.83 0.93 rg ( - Full Report) Tj ET\n";
+      c += "BT /F1 9 Tf 0.65 0.75 0.88 rg 430 818 Td (" + esc(a.verdict + " " + a.score + "/100") + ") Tj ET\n";
+    }
+    return c;
+  };
+  const footer = (n) =>
+    "0.85 0.89 0.95 RG 0.7 w 42 44 m 553 44 l S\n" +
+    "BT /F1 8.5 Tf 0.45 0.52 0.65 rg 42 30 Td (AlertLens by Alexander - mralexander0007.github.io/AlertLens) Tj ET\n" +
+    "BT /F1 8.5 Tf 0.45 0.52 0.65 rg 500 30 Td (Page " + n + " of " + pages.length + ") Tj ET\n";
+  const contents = pages.map((items, pi) => {
+    let c = header(pi === 0);
+    for (const it of items) {
+      if (it.type === "h") {
+        c += "0.07 0.14 0.25 rg 42 " + (it.y - 6) + " 511 22 re f\n";
+        c += "0.13 0.83 0.93 rg 42 " + (it.y - 6) + " 5 22 re f\n";
+        c += "BT /F2 12.5 Tf 1 1 1 rg 58 " + it.y + " Td (" + esc(it.text) + ") Tj ET\n";
+      } else if (it.type === "code") {
+        c += "BT /F3 8.6 Tf 0.10 0.25 0.35 rg 52 " + it.y + " Td (" + esc(it.text) + ") Tj ET\n";
+      } else if (it.type === "bullet") {
+        c += "0.13 0.65 0.80 rg " + circle(48, it.y + 3, 2.2, "f");
+        c += "BT /F1 10 Tf 0.12 0.17 0.27 rg 58 " + it.y + " Td (" + esc(it.text) + ") Tj ET\n";
+      } else if (it.type === "text") {
+        c += "BT /F1 10 Tf 0.12 0.17 0.27 rg 58 " + it.y + " Td (" + esc(it.text) + ") Tj ET\n";
+      }
+    }
+    c += footer(pi + 1);
+    return c;
+  });
+  const objs = [];
+  const pageIds = pages.map((_, i) => 5 + i * 2);
   objs[1] = "<< /Type /Catalog /Pages 2 0 R >>";
   objs[2] = "<< /Type /Pages /Kids [" + pageIds.map(id => id + " 0 R").join(" ") +
     "] /Count " + pages.length + " >>";
   objs[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
-  pages.forEach((page, i) => {
-    const content = "BT /F1 10 Tf 42 800 Td 14 TL " +
-      page.map(l => "(" + esc(l) + ") Tj T*").join(" ") + " ET";
-    objs[4 + i * 2] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] " +
-      "/Contents " + (5 + i * 2) + " 0 R /Resources << /Font << /F1 3 0 R >> >> >>";
-    objs[5 + i * 2] = "<< /Length " + content.length + " >>\nstream\n" + content + "\nendstream";
+  objs[4] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>";
+  // F3 Courier added as object after pages to keep ids simple: use 5+pages*2
+  const courierId = 5 + pages.length * 2;
+  objs[courierId] = "<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>";
+  pages.forEach((_, i) => {
+    const content = contents[i];
+    objs[5 + i * 2] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] " +
+      "/Contents " + (6 + i * 2) + " 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 " +
+      courierId + " 0 R >> >> >>";
+    objs[6 + i * 2] = "<< /Length " + content.length + " >>\nstream\n" + content + "\nendstream";
   });
   let pdf = "%PDF-1.4\n"; const offsets = [0];
   for (let i = 1; i < objs.length; i++) {
     offsets[i] = pdf.length;
-    pdf += i + " 0 obj\n" + objs[i] + "\nendobj\n";
+    pdf += i + " 0 obj\n" + (objs[i] || "<< >>") + "\nendobj\n";
   }
   const xref = pdf.length;
   pdf += "xref\n0 " + objs.length + "\n0000000000 65535 f \n" +
@@ -652,6 +761,7 @@ function buildPdfBytes(a, enrichData) {
     "trailer\n<< /Size " + objs.length + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF";
   return new TextEncoder().encode(pdf);
 }
+
 const CRC_TABLE = (() => {
   const t = [];
   for (let n = 0; n < 256; n++) {
@@ -910,10 +1020,10 @@ if (typeof document !== "undefined") {
     $("steps").innerHTML = a.steps.map(s => "<li>" + esc(s) + "</li>").join("");
     $("deep").innerHTML = reportSections(a, null)
       .filter(s => !["Ticket Report", "Live Reputation Results"].includes(s.title))
-      .map(s => "<h3>" + esc(s.title) + "</h3>" + (s.code
+      .map((s, idx) => "<details" + (idx < 2 ? " open" : "") + "><summary>" + esc(s.title) + "</summary>" + (s.code
         ? "<pre style=\"white-space:pre-wrap;background:#0b1220;border:1px solid #1e3a5f;border-radius:10px;padding:12px;overflow-x:auto\">" +
           esc(s.lines.join("\n")) + "</pre>"
-        : "<ul>" + s.lines.map(l => "<li>" + esc(l) + "</li>").join("") + "</ul>")).join("");
+        : "<ul>" + s.lines.map(l => "<li>" + esc(l) + "</li>").join("") + "</ul>") + "</details>").join("");
     $("ticket").value = a.ticket;
     $("results").classList.remove("hidden");
     $("results").scrollIntoView({behavior:"smooth"});
