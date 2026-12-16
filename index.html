@@ -109,12 +109,16 @@
       <h2>Why this score</h2>
       <ul id="breakdown"></ul>
     </div>
-    <div class="card"><h2>Share this result</h2>
-      <button class="primary" id="sharecard">⬇ Download Share Card (PNG)</button>
+    <div class="card"><h2>Download Full Report</h2>
+      <button class="primary" id="downloadpdf">⬇ Download PDF Report</button>
+      <button class="primary" id="downloaddocx">⬇ Download DOCX Report</button>
       <button class="ghost" id="copylinkedin">Copy LinkedIn Post</button>
       <button class="ghost" id="copyx">Copy X Post</button>
       <span id="shared"></span>
+      <p style="color:#94a3b8">Full report includes deep analysis, attack chain, live reputation,
+      Sigma/SPL/KQL detections and response playbook. Download after live results load for complete data.</p>
     </div>
+    <div class="card"><h2>Deep Analysis</h2><div id="deep"></div></div>
     <div class="card"><h2>Findings (MITRE ATT&amp;CK)</h2><div id="findings"></div></div>
     <div class="card"><h2>IOCs (defanged)</h2>
       <table><thead><tr><th>Type</th><th>Indicator</th><th>Reputation checks</th></tr></thead>
@@ -148,7 +152,7 @@
 </div>
 <script>
 "use strict";
-const VERSION = "1.7.1";
+const VERSION = "1.8.0";
 const SAMPLE_ALERT = [
   "[SIEM Alert] Multiple failed login attempts followed by success",
   "Host: WS-FIN-042  User: j.doe  Source IP: 185.220.101.47",
@@ -454,9 +458,271 @@ function analyze(text) {
       displayIocs.push({type: label, display, links: reputationLinks(kind, raw)});
   const result = {version: VERSION, verdict: scoring.verdict, score: scoring.score,
     breakdown: scoring.breakdown, iocs, iocCount, findings, steps, displayIocs};
+  result.deep = deepAnalysis(result, clean);
   result.ticket = ticketReport(result);
   return result;
 }
+const TACTICS = {
+  "T1566": "Initial Access", "T1190": "Initial Access", "T1078": "Initial Access / Persistence",
+  "T1059.001": "Execution", "T1059": "Execution", "T1204": "Execution",
+  "T1055": "Defense Evasion / Privilege Escalation", "T1027": "Defense Evasion",
+  "T1070": "Defense Evasion", "T1562": "Defense Evasion", "T1218": "Defense Evasion",
+  "T1547": "Persistence", "T1053": "Persistence", "T1136": "Persistence",
+  "T1068": "Privilege Escalation", "T1134": "Privilege Escalation",
+  "T1003": "Credential Access", "T1110": "Credential Access", "T1552": "Credential Access",
+  "T1083": "Discovery", "T1018": "Discovery", "T1046": "Discovery",
+  "T1021": "Lateral Movement", "T1570": "Lateral Movement",
+  "T1005": "Collection", "T1560": "Collection",
+  "T1071": "Command and Control", "T1105": "Command and Control", "T1573": "Command and Control",
+  "T1048": "Exfiltration", "T1567": "Exfiltration",
+  "T1486": "Impact", "T1490": "Impact", "T1489": "Impact"
+};
+function tacticOf(f) {
+  return TACTICS[f.mitre_id] || TACTICS[String(f.mitre_id).split(".")[0]] || "Unknown tactic";
+}
+function deepAnalysis(a, cleanText) {
+  const tactics = [...new Set(a.findings.map(tacticOf))];
+  const publicIps = a.iocs.ips.filter(i => i.scope === "public");
+  const confidence = a.findings.length >= 3 && a.iocCount >= 3 ? "High"
+    : a.findings.length >= 1 && a.iocCount >= 1 ? "Medium" : "Low";
+  const summary = a.findings.length
+    ? "AlertLens matched " + a.findings.length + " suspicious-activity pattern(s) across " +
+      tactics.length + " MITRE tactic(s) (" + tactics.join(", ") + ") with " + a.iocCount +
+      " IOC(s). Verdict " + a.verdict + " at " + a.score + "/100, analytic confidence " + confidence +
+      ". Strongest signal: " + a.findings[0].title + " (" + a.findings[0].mitre_id + "). " +
+      (publicIps.length ? publicIps.length + " public IP(s) require reputation validation and perimeter hunt. " : "") +
+      (a.iocs.cves.length ? "Referenced CVE(s) must be checked against asset exposure and patch state. " : "") +
+      "Treat as " + (a.score >= 50 ? "a probable true positive until disproven" :
+        a.score >= 25 ? "suspicious pending analyst validation" : "low risk pending routine validation") + "."
+    : "No known suspicious-activity pattern matched. " + a.iocCount + " IOC(s) extracted. " +
+      "Absence of a pattern is not proof of benign activity; validate IOC reputation and source context.";
+  const chain = a.findings.map((f, i) =>
+    (i + 1) + ". [" + tacticOf(f) + "] " + f.title + " (" + f.mitre_id + " " + f.mitre_name +
+    ", weight +" + f.weight + ") - evidence: " + f.evidence);
+  const hosts = [...new Set((cleanText.match(/\b(?:host|hostname|computer|device|asset)\s*[:=]\s*([A-Za-z0-9._-]+)/gi) || []))];
+  const users = [...new Set((cleanText.match(/\b(?:user|username|account)\s*[:=]\s*([A-Za-z0-9._@\\-]+)/gi) || []))];
+  const scope = [
+    "Hosts/assets mentioned: " + (hosts.length ? hosts.join("; ") : "none explicitly labelled - identify from source log"),
+    "Users/accounts mentioned: " + (users.length ? users.join("; ") : "none explicitly labelled - identify from source log"),
+    "Public IPs: " + (publicIps.map(i => defang(i.value)).join(", ") || "none"),
+    "Private/internal IPs: " + (a.iocs.ips.filter(i => i.scope !== "public").map(i => defang(i.value)).join(", ") || "none"),
+    "Domains: " + (a.iocs.domains.map(defang).join(", ") || "none"),
+    "URLs: " + (a.iocs.urls.map(defang).join(", ") || "none"),
+    "Hashes: " + (a.iocs.hashes.map(h => h.type + " " + h.value).join(", ") || "none"),
+    "CVEs: " + (a.iocs.cves.join(", ") || "none")
+  ];
+  const iocValues = [
+    ...publicIps.map(i => i.value), ...a.iocs.domains, ...a.iocs.urls,
+    ...a.iocs.hashes.map(h => h.value), ...a.iocs.cves];
+  const sigma = [
+    "title: AlertLens Hunt - " + (a.findings[0] ? a.findings[0].title : "Suspicious IOC Activity"),
+    "status: experimental",
+    "description: Generated by AlertLens from triaged alert IOCs and MITRE findings",
+    "logsource:",
+    "  category: process_creation",
+    "  product: windows",
+    "detection:",
+    "  keywords:",
+    ...(iocValues.length ? iocValues.slice(0, 20).map(v => "    - '" + v.replace(/'/g, "") + "'") : ["    - 'REPLACE_WITH_IOC'"]),
+    "  condition: keywords",
+    "level: " + (a.score >= 75 ? "critical" : a.score >= 50 ? "high" : a.score >= 25 ? "medium" : "low"),
+    "tags:",
+    ...a.findings.slice(0, 5).map(f => "  - attack." + String(f.mitre_id).toLowerCase())
+  ].join("\n");
+  const spl = "index=* (" + (iocValues.length
+    ? iocValues.slice(0, 20).map(v => '"' + v.replace(/"/g, "") + '"').join(" OR ")
+    : '"REPLACE_WITH_IOC"') + ") | stats count earliest(_time) latest(_time) by host user src dest";
+  const kql = "union DeviceProcessEvents, DeviceNetworkEvents, DeviceFileEvents\n" +
+    "| where Timestamp > ago(30d)\n| where " + (iocValues.length
+      ? iocValues.slice(0, 20).map(v => 'tostring(pack_all()) contains "' + v.replace(/"/g, "") + '"').join("\n  or ")
+      : 'tostring(pack_all()) contains "REPLACE_WITH_IOC"') +
+    "\n| project Timestamp, DeviceName, AccountName, ActionType, FileName, RemoteIP, RemoteUrl";
+  const playbook = {
+    contain: [
+      "Isolate affected host(s) from network if execution or C2 is confirmed; keep EDR management channel.",
+      "Block public IOC IPs/domains/URLs at firewall, proxy and DNS; add hashes to EDR blocklist.",
+      "Disable or step-up-authenticate implicated accounts; revoke active sessions and tokens.",
+      "Preserve volatile evidence and a forensic image before reboot or cleanup."],
+    eradicate: [
+      "Remove malicious files, persistence mechanisms, scheduled tasks, services and rogue accounts found in scope hunt.",
+      "Patch or mitigate referenced CVEs and remove exposed vulnerable services.",
+      "Reset credentials for affected users and any accounts used on compromised hosts; rotate exposed secrets."],
+    recover: [
+      "Rebuild compromised hosts from known-good media where credential theft or persistence is confirmed.",
+      "Restore data from clean backups and validate integrity before reconnecting.",
+      "Return to production in stages with enhanced logging and EDR monitoring for at least 14 days."],
+    validate: [
+      "Re-run IOC hunts across SIEM, EDR, proxy, DNS and email gateway for 30-90 days; confirm zero new hits.",
+      "Verify blocks are effective with a controlled test lookup from a test host.",
+      "Close only after asset owner confirms business activity or incident lead accepts residual risk."]
+  };
+  const falsePositives = [
+    "Authorised red-team / penetration-test activity using the same techniques or infrastructure.",
+    "IT administration scripts, software deployment, patching or backup jobs matching execution patterns.",
+    "Security scanners, Tor/VPN exit nodes or shared hosting IPs with mixed reputation.",
+    "User-reported phishing that was blocked before delivery or execution - check mail flow and click logs."];
+  const gaps = [
+    "Confirm full process tree, parent process, command line, signer and file prevalence from EDR.",
+    "Collect authentication logs for implicated users (success/failure, MFA, impossible travel).",
+    "Collect proxy/DNS logs for every domain and URL to establish first-seen, volume and other hosts.",
+    "Check email gateway for sender, message-id, attachment hash and other recipients if phishing is suspected.",
+    "Map referenced CVEs to asset inventory, version, exposure and patch SLA."];
+  return {summary, confidence, tactics, chain, scope, sigma, spl, kql, playbook, falsePositives, gaps};
+}
+function reportSections(a, enrichData) {
+  const d = a.deep;
+  const sections = [
+    {title: "Executive Summary", lines: [d.summary]},
+    {title: "Verdict and Score", lines: [
+      "Verdict: " + a.verdict, "Risk score: " + a.score + "/100",
+      "Analytic confidence: " + d.confidence, "IOCs: " + a.iocCount,
+      "MITRE findings: " + a.findings.length, "Tactics: " + (d.tactics.join(", ") || "none"),
+      ...a.breakdown.map(b => "Score factor: " + b)]},
+    {title: "Attack Chain (MITRE ATT&CK)", lines: d.chain.length ? d.chain : ["No pattern matched."]},
+    {title: "Scope and IOC Inventory", lines: d.scope},
+    {title: "Findings Detail", lines: a.findings.length ? a.findings.flatMap(f => [
+      f.title + " [" + f.mitre_id + " " + f.mitre_name + "] tactic=" + tacticOf(f) + " weight=+" + f.weight,
+      "  Evidence: " + f.evidence, "  Recommended action: " + f.action]) : ["No findings."]},
+  ];
+  if (enrichData && enrichData.results && enrichData.results.length) {
+    sections.push({title: "Live Reputation Results", lines: enrichData.results.map(r =>
+      r.provider + " | " + r.indicator + " | " +
+      Object.entries(r.fields || {}).map(([k, v]) => k + "=" + v).join(", "))});
+  } else {
+    sections.push({title: "Live Reputation Results", lines: [
+      "Enrichment results were not available at report generation. Re-run Analyze with auto-enrich enabled."]});
+  }
+  sections.push(
+    {title: "Detection Content - Sigma Rule", lines: d.sigma.split("\n"), code: true},
+    {title: "Hunt Query - Splunk SPL", lines: [d.spl], code: true},
+    {title: "Hunt Query - Microsoft Defender KQL", lines: d.kql.split("\n"), code: true},
+    {title: "Response Playbook - Contain", lines: d.playbook.contain},
+    {title: "Response Playbook - Eradicate", lines: d.playbook.eradicate},
+    {title: "Response Playbook - Recover", lines: d.playbook.recover},
+    {title: "Response Playbook - Validate and Close", lines: d.playbook.validate},
+    {title: "False Positive Considerations", lines: d.falsePositives},
+    {title: "Evidence Gaps and Next Telemetry", lines: d.gaps},
+    {title: "Recommended Next Steps", lines: a.steps},
+    {title: "Ticket Report", lines: a.ticket.split("\n")});
+  return sections;
+}
+function wrapLine(line, width) {
+  const out = [];
+  let s = String(line);
+  while (s.length > width) {
+    let cut = s.lastIndexOf(" ", width);
+    if (cut < 20) cut = width;
+    out.push(s.slice(0, cut)); s = "  " + s.slice(cut).trimStart();
+  }
+  out.push(s); return out;
+}
+function buildPdfBytes(a, enrichData) {
+  const lines = ["AlertLens - Full SOC Triage Report",
+    "Verdict: " + a.verdict + "  Score: " + a.score + "/100  Confidence: " + a.deep.confidence,
+    "Generated: " + new Date().toISOString(), "Created by Alexander", ""];
+  for (const s of reportSections(a, enrichData)) {
+    lines.push("", "== " + s.title + " ==");
+    for (const l of s.lines) lines.push(...wrapLine(l, 96));
+  }
+  const pages = [];
+  for (let i = 0; i < lines.length; i += 46) pages.push(lines.slice(i, i + 46));
+  const esc = s => s.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)")
+    .replace(/[^\x20-\x7E]/g, "-");
+  let objs = [];
+  const pageIds = pages.map((_, i) => 4 + i * 2);
+  objs[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+  objs[2] = "<< /Type /Pages /Kids [" + pageIds.map(id => id + " 0 R").join(" ") +
+    "] /Count " + pages.length + " >>";
+  objs[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
+  pages.forEach((page, i) => {
+    const content = "BT /F1 10 Tf 42 800 Td 14 TL " +
+      page.map(l => "(" + esc(l) + ") Tj T*").join(" ") + " ET";
+    objs[4 + i * 2] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] " +
+      "/Contents " + (5 + i * 2) + " 0 R /Resources << /Font << /F1 3 0 R >> >> >>";
+    objs[5 + i * 2] = "<< /Length " + content.length + " >>\nstream\n" + content + "\nendstream";
+  });
+  let pdf = "%PDF-1.4\n"; const offsets = [0];
+  for (let i = 1; i < objs.length; i++) {
+    offsets[i] = pdf.length;
+    pdf += i + " 0 obj\n" + objs[i] + "\nendobj\n";
+  }
+  const xref = pdf.length;
+  pdf += "xref\n0 " + objs.length + "\n0000000000 65535 f \n" +
+    offsets.slice(1).map(o => String(o).padStart(10, "0") + " 00000 n \n").join("") +
+    "trailer\n<< /Size " + objs.length + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF";
+  return new TextEncoder().encode(pdf);
+}
+const CRC_TABLE = (() => {
+  const t = [];
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (const b of bytes) c = CRC_TABLE[(c ^ b) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function zipStore(files) {
+  const enc = new TextEncoder(); const chunks = []; const central = []; let offset = 0;
+  const u16 = v => [v & 255, (v >> 8) & 255];
+  const u32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >> 24) & 255];
+  for (const [name, text] of files) {
+    const nameB = enc.encode(name), data = enc.encode(text), crc = crc32(data);
+    const local = new Uint8Array([0x50,0x4B,3,4, 20,0, 0,0, 0,0, 0,0, 0,0,
+      ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nameB.length), 0,0]);
+    chunks.push(local, nameB, data);
+    central.push(new Uint8Array([0x50,0x4B,1,2, 20,0, 20,0, 0,0, 0,0, 0,0, 0,0,
+      ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nameB.length),
+      0,0, 0,0, 0,0, 0,0, ...u32(0), ...u32(offset)]), nameB);
+    offset += local.length + nameB.length + data.length;
+  }
+  const centralSize = central.reduce((n, c) => n + c.length, 0);
+  const end = new Uint8Array([0x50,0x4B,5,6, 0,0, 0,0, ...u16(files.length),
+    ...u16(files.length), ...u32(centralSize), ...u32(offset), 0,0]);
+  const all = [...chunks, ...central, end];
+  const out = new Uint8Array(all.reduce((n, c) => n + c.length, 0));
+  let pos = 0;
+  for (const c of all) { out.set(c, pos); pos += c.length; }
+  return out;
+}
+function buildDocxBytes(a, enrichData) {
+  const xesc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const para = (text, style) => "<w:p>" + (style
+    ? '<w:pPr><w:pStyle w:val="' + style + '"/></w:pPr>' : "") +
+    "<w:r><w:t xml:space=\"preserve\">" + xesc(text) + "</w:t></w:r></w:p>";
+  let body = para("AlertLens - Full SOC Triage Report", "Title") +
+    para("Verdict: " + a.verdict + "  Score: " + a.score + "/100  Confidence: " + a.deep.confidence) +
+    para("Generated: " + new Date().toISOString() + "  Created by Alexander");
+  for (const s of reportSections(a, enrichData)) {
+    body += para(s.title, "Heading1");
+    for (const l of s.lines) body += para(l);
+  }
+  const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
+    body + "</w:body></w:document>";
+  const stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+    '<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:rPr><w:b/><w:sz w:val="40"/></w:rPr></w:style>' +
+    '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:rPr><w:b/><w:color w:val="0369A1"/><w:sz w:val="28"/></w:rPr></w:style></w:styles>';
+  return zipStore([
+    ["[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+      '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>'],
+    ["_rels/.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
+    ["word/document.xml", documentXml],
+    ["word/styles.xml", stylesXml]
+  ]);
+}
+
 function ticketReport(a) {
   const lines = [];
   lines.push("AlertLens Triage - Verdict: " + a.verdict + " (score " + a.score + "/100)");
@@ -517,6 +783,7 @@ if (typeof document !== "undefined") {
         }})
       });
       const data = await r.json();
+      window.__alertlensEnrich = data;
       if (!r.ok) throw new Error(data.error || ("Backend returned " + r.status));
       const PROVIDERS = [
         ["VirusTotal", "#38bdf8", "IP · Domain · URL · File hash reputation"],
@@ -593,34 +860,24 @@ if (typeof document !== "undefined") {
     await navigator.clipboard.writeText(shareText("x"));
     $("shared").textContent = "X post copied!";
   };
-  $("sharecard").onclick = () => {
-    const a = window.__alertlensLast;
-    if (!a) return;
-    const c = document.createElement("canvas"); c.width = 1200; c.height = 630;
-    const x = c.getContext("2d");
-    x.fillStyle = "#0b1220"; x.fillRect(0, 0, 1200, 630);
-    x.fillStyle = "#22d3ee"; x.fillRect(0, 0, 1200, 10);
-    x.font = "800 54px system-ui, Arial"; x.fillStyle = "#e5eefc";
-    x.fillText("Alert", 60, 100); x.fillStyle = "#22d3ee"; x.fillText("Lens", 215, 100);
-    x.font = "400 26px system-ui, Arial"; x.fillStyle = "#94a3b8";
-    x.fillText("SOC Alert Triage - live API dashboards", 60, 145);
-    const color = COLORS[a.verdict] || "#38bdf8";
-    x.fillStyle = color; x.beginPath(); x.roundRect(60, 190, 520, 120, 24); x.fill();
-    x.fillStyle = "#0b1220"; x.font = "800 56px system-ui, Arial";
-    x.fillText(a.verdict + "  " + a.score + "/100", 90, 268);
-    x.fillStyle = "#e5eefc"; x.font = "700 30px system-ui, Arial";
-    x.fillText(a.iocCount + " IOCs   ·   " + a.findings.length + " MITRE findings", 60, 375);
-    x.font = "400 27px system-ui, Arial"; x.fillStyle = "#cbd5e1";
-    a.findings.slice(0, 3).forEach((f, i) =>
-      x.fillText("• " + f.title + " (" + f.mitre_id + ")", 60, 430 + i * 42));
-    x.font = "700 26px system-ui, Arial"; x.fillStyle = "#22d3ee";
-    x.fillText("Try free: mralexander0007.github.io/AlertLens/?demo=1", 60, 575);
-    x.font = "400 22px system-ui, Arial"; x.fillStyle = "#64748b";
-    x.fillText("Created by Alexander", 930, 575);
+  const downloadBytes = (bytes, filename, type) => {
+    const url = URL.createObjectURL(new Blob([bytes], {type}));
     const link = document.createElement("a");
-    link.download = "alertlens-" + a.verdict.toLowerCase() + "-" + a.score + ".png";
-    link.href = c.toDataURL("image/png"); link.click();
-    $("shared").textContent = "Share card downloaded!";
+    link.href = url; link.download = filename; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  };
+  $("downloadpdf").onclick = () => {
+    const a = window.__alertlensLast; if (!a) return;
+    downloadBytes(buildPdfBytes(a, window.__alertlensEnrich),
+      "alertlens-report-" + a.verdict.toLowerCase() + "-" + a.score + ".pdf", "application/pdf");
+    $("shared").textContent = "PDF report downloaded!";
+  };
+  $("downloaddocx").onclick = () => {
+    const a = window.__alertlensLast; if (!a) return;
+    downloadBytes(buildDocxBytes(a, window.__alertlensEnrich),
+      "alertlens-report-" + a.verdict.toLowerCase() + "-" + a.score + ".docx",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+    $("shared").textContent = "DOCX report downloaded!";
   };
   $("enrich").onclick = runEnrich;
   $("analyze").onclick = () => {
@@ -651,6 +908,12 @@ if (typeof document !== "undefined") {
             esc(l[0]) + "</a>").join(" · ") + "</td></tr>").join("")
       : '<tr><td colspan="3">No IOCs found.</td></tr>';
     $("steps").innerHTML = a.steps.map(s => "<li>" + esc(s) + "</li>").join("");
+    $("deep").innerHTML = reportSections(a, null)
+      .filter(s => !["Ticket Report", "Live Reputation Results"].includes(s.title))
+      .map(s => "<h3>" + esc(s.title) + "</h3>" + (s.code
+        ? "<pre style=\"white-space:pre-wrap;background:#0b1220;border:1px solid #1e3a5f;border-radius:10px;padding:12px;overflow-x:auto\">" +
+          esc(s.lines.join("\n")) + "</pre>"
+        : "<ul>" + s.lines.map(l => "<li>" + esc(l) + "</li>").join("") + "</ul>")).join("");
     $("ticket").value = a.ticket;
     $("results").classList.remove("hidden");
     $("results").scrollIntoView({behavior:"smooth"});
@@ -666,7 +929,7 @@ if (typeof document !== "undefined") {
   }
 }
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = {analyze, extractIocs, refang, defang, SAMPLE_ALERT, VERSION};
+  module.exports = {analyze, extractIocs, refang, defang, SAMPLE_ALERT, VERSION, buildPdfBytes, buildDocxBytes, reportSections};
 }
 </script>
 </body>
